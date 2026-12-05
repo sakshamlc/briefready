@@ -115,14 +115,12 @@ export const AnalyseRequestSchema = z.object({
     .pipe(
       z
         .string()
-        .min(
-          MIN_INPUT_LENGTH,
-          `Request must be at least ${MIN_INPUT_LENGTH} characters.`
-        )
-        .max(
-          MAX_INPUT_LENGTH,
-          `Request must be at most ${MAX_INPUT_LENGTH} characters.`
-        )
+        .min(MIN_INPUT_LENGTH, {
+          error: `Request must be at least ${MIN_INPUT_LENGTH} characters.`,
+        })
+        .max(MAX_INPUT_LENGTH, {
+          error: `Request must be at most ${MAX_INPUT_LENGTH} characters.`,
+        })
     ),
 });
 
