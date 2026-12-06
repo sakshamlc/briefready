@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
-import { runFallbackAnalysis } from "@/lib/fallback";
+import { analyseWithGeminiOrFallback } from "@/lib/gemini";
 import { AnalyseRequestSchema } from "@/lib/schema";
+
+export const runtime = "nodejs";
 
 export async function POST(request: Request) {
   let body: unknown;
@@ -21,12 +23,6 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: message }, { status: 400 });
   }
 
-  const result = runFallbackAnalysis(parsed.data.text);
-
-  return NextResponse.json({
-    source: "fallback" as const,
-    result,
-    fallback_reason:
-      "Rule-based analyser active (AI extraction is added in Phase 4). No items are auto-confirmed.",
-  });
+  const payload = await analyseWithGeminiOrFallback(parsed.data.text);
+  return NextResponse.json(payload);
 }
