@@ -73,7 +73,11 @@ export function formatBriefAsText(
   if (analysis.items.length > 0) {
     lines.push("", "## Extracted Items");
     for (const item of analysis.items) {
-      const quoteSuffix = item.quote ? ` (Quote: "${item.quote}")` : "";
+      const originLabel =
+        item.source === "client_reply" ? "from client reply, " : "";
+      const quoteSuffix = item.quote
+        ? ` (${originLabel}Quote: "${item.quote}")`
+        : "";
       lines.push(`- [${item.status}] ${item.summary}${quoteSuffix}`);
     }
   }

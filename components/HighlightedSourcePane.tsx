@@ -15,7 +15,8 @@ export function HighlightedSourcePane({
   vagueTerms,
   isStale,
 }: HighlightedSourcePaneProps) {
-  const spans = buildHighlightSpans(analysedText, items, vagueTerms);
+  const requestItems = items.filter((item) => item.source !== "client_reply");
+  const spans = buildHighlightSpans(analysedText, requestItems, vagueTerms);
 
   return (
     <div className="mt-2 space-y-3 border-t border-slate-200 pt-4">

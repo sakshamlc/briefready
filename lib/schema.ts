@@ -67,6 +67,7 @@ export const AnalysisItemSchema = z.object({
   quote: z.string(),
   quote_verified: z.boolean(),
   reason: z.string().min(1),
+  source: z.enum(["request", "client_reply"]).optional(),
 });
 
 export const DecisionChecklistSchema = z.object({
@@ -150,3 +151,81 @@ export interface EditableBrief {
   definition_of_done: string;
   notes: string;
 }
+
+export const MIN_REPLY_LENGTH = 5;
+
+export const PATCHABLE_FIELDS = [
+  "deliverable",
+  ...CHECKLIST_KEYS,
+] as const;
+
+export const PatchFieldSchema = z.enum(PATCHABLE_FIELDS);
+export type PatchField = z.infer<typeof PatchFieldSchema>;
+
+export const PATCH_FIELD_LABELS: Record<PatchField, string> = {
+  deliverable: "Deliverable",
+  ...CHECKLIST_LABELS,
+};
+
+export const EditableBriefSchema = z.object({
+  deliverable: z.string(),
+  pages: z.string(),
+  features: z.string(),
+  content: z.string(),
+  responsibilities: z.string(),
+  deadline: z.string(),
+  budget: z.string(),
+  hosting: z.string(),
+  definition_of_done: z.string(),
+  notes: z.string(),
+});
+
+export const RawPatchProposalSchema = z.object({
+  field: PatchFieldSchema,
+  new_value: z.string().min(1),
+  supporting_quote_from_reply: z.string().min(1),
+});
+
+export const RawPatchResponseSchema = z.object({
+  proposals: z.array(RawPatchProposalSchema),
+});
+
+export const PatchRequestSchema = z.object({
+  replyText: z
+    .string()
+    .transform((value) => value.trim())
+    .pipe(
+      z
+        .string()
+        .min(MIN_REPLY_LENGTH, {
+          error: `Client reply must be at least ${MIN_REPLY_LENGTH} characters.`,
+        })
+        .max(MAX_INPUT_LENGTH, {
+          error: `Client reply must be at most ${MAX_INPUT_LENGTH} characters.`,
+        })
+    ),
+  currentBrief: EditableBriefSchema,
+  checklist: DecisionChecklistSchema,
+});
+
+export const VerifiedPatchProposalSchema = z.object({
+  id: z.string().min(1),
+  field: PatchFieldSchema,
+  label: z.string().min(1),
+  old_value: z.string(),
+  new_value: z.string().min(1),
+  supporting_quote_from_reply: z.string().min(1),
+  hedged: z.boolean(),
+  hedge_word: z.string().optional(),
+  conflict: z.boolean(),
+  conflict_reason: z.string().optional(),
+});
+
+export const PatchResponseSchema = z.object({
+  proposals: z.array(VerifiedPatchProposalSchema),
+  dropped_unverified_count: z.number().int().nonnegative(),
+});
+
+export type RawPatchProposal = z.infer<typeof RawPatchProposalSchema>;
+export type VerifiedPatchProposal = z.infer<typeof VerifiedPatchProposalSchema>;
+export type PatchResponse = z.infer<typeof PatchResponseSchema>;

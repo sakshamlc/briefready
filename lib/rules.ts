@@ -29,6 +29,8 @@ import {
 } from "./verify";
 
 export const HEDGE_WORD_PATTERN = /\b(?:maybe|might|probably)\b/i;
+export const EXTENDED_HEDGE_WORD_PATTERN =
+  /\b(?:maybe|might|probably|perhaps|possibly|not\s+sure|around|approximately)\b/i;
 
 const PRIORITY_ORDER: Record<QuestionPriority, number> = {
   High: 0,
@@ -57,9 +59,12 @@ function mapItemCategoryToChecklistKey(
   }
 }
 
-export function sentenceContainsHedgeWord(sentence: string): string | null {
+export function sentenceContainsHedgeWord(
+  sentence: string,
+  pattern: RegExp = HEDGE_WORD_PATTERN
+): string | null {
   const { normalized } = normalizeWithIndexMap(sentence);
-  const match = HEDGE_WORD_PATTERN.exec(normalized);
+  const match = pattern.exec(normalized);
   return match ? match[0] : null;
 }
 

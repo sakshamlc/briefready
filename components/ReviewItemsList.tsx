@@ -1,4 +1,4 @@
-import { Quote, ShieldAlert } from "lucide-react";
+import { MessageSquarePlus, Quote, ShieldAlert } from "lucide-react";
 import { StatusBadge } from "@/components/StatusBadge";
 import {
   AnalysisItem,
@@ -91,6 +91,15 @@ export function ReviewItemsList({
             <span className="rounded bg-slate-100 px-1.5 py-0.5 font-medium text-slate-700">
               {item.category}
             </span>
+            {item.source === "client_reply" && (
+              <span className="inline-flex items-center gap-1 rounded bg-emerald-50 px-2 py-0.5 font-medium text-emerald-900">
+                <MessageSquarePlus
+                  className="h-3 w-3 shrink-0"
+                  aria-hidden="true"
+                />
+                <span>from client reply</span>
+              </span>
+            )}
             {item.quote ? (
               <span className="inline-flex items-center gap-1 rounded bg-sky-50 px-2 py-0.5 text-sky-900">
                 <Quote className="h-3 w-3 shrink-0" aria-hidden="true" />

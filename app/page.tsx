@@ -17,6 +17,7 @@ import {
   Sparkles,
 } from "lucide-react";
 import { HighlightedSourcePane } from "@/components/HighlightedSourcePane";
+import { ReplyPatcher } from "@/components/ReplyPatcher";
 import { ReviewItemsList } from "@/components/ReviewItemsList";
 import { StatusBadge } from "@/components/StatusBadge";
 import { TensionsPanel } from "@/components/TensionsPanel";
@@ -25,6 +26,7 @@ import {
   formatBriefAsText,
   formatQuestionsAsText,
 } from "@/lib/export";
+import { applyApprovedPatches, type BriefSnapshot } from "@/lib/patch";
 import { DEFAULT_SAMPLE_TEXT } from "@/lib/samples";
 import {
   AnalyseResponseSchema,
@@ -42,6 +44,7 @@ import {
   OPEN_FIELD_VALUE,
   QUESTION_PRIORITIES,
   QuestionPriority,
+  VerifiedPatchProposal,
 } from "@/lib/schema";
 
 const DRAFT_STORAGE_KEY = "briefready:draft:v1";
@@ -73,6 +76,7 @@ export default function HomePage() {
   const [copiedTarget, setCopiedTarget] = useState<"brief" | "questions" | null>(
     null
   );
+  const [undoStack, setUndoStack] = useState<BriefSnapshot[]>([]);
   const [hydrated, setHydrated] = useState(false);
 
   useEffect(() => {
@@ -187,6 +191,7 @@ export default function HomePage() {
       setFallbackReason(validated.fallback_reason ?? null);
       setEditableBrief(buildInitialEditableBrief(validated.result));
       setEditableQuestions(validated.result.client_questions);
+      setUndoStack([]);
     } catch {
       setErrorMessage("Could not reach the analysis endpoint. Please try again.");
     } finally {
@@ -208,6 +213,7 @@ export default function HomePage() {
     setFallbackReason(null);
     setEditableBrief(null);
     setEditableQuestions([]);
+    setUndoStack([]);
     setErrorMessage(null);
     setCopiedTarget(null);
     try {
@@ -256,6 +262,52 @@ export default function HomePage() {
     setEditableQuestions((prev) =>
       prev.map((q, i) => (i === index ? { ...q, ...patch } : q))
     );
+  }
+
+  function handleApplyApprovedPatches(
+    proposals: VerifiedPatchProposal[],
+    approvedIds: string[]
+  ) {
+    if (!analysis || !editableBrief) return;
+    const {
+      nextBrief,
+      nextChecklist,
+      nextItems,
+      nextQuestions,
+      snapshot,
+      appliedCount,
+    } = applyApprovedPatches({
+      currentBrief: editableBrief,
+      checklist: analysis.decision_checklist,
+      items: analysis.items,
+      questions: editableQuestions,
+      proposals,
+      approvedIds,
+    });
+
+    if (appliedCount === 0) return;
+
+    setUndoStack((prev) => [...prev, snapshot]);
+    setEditableBrief(nextBrief);
+    setEditableQuestions(nextQuestions);
+    setAnalysis({
+      ...analysis,
+      decision_checklist: nextChecklist,
+      items: nextItems,
+    });
+  }
+
+  function handleUndoLastPatch() {
+    if (!analysis || undoStack.length === 0) return;
+    const lastSnapshot = undoStack[undoStack.length - 1]!;
+    setUndoStack((prev) => prev.slice(0, -1));
+    setEditableBrief(lastSnapshot.brief);
+    setEditableQuestions(lastSnapshot.questions);
+    setAnalysis({
+      ...analysis,
+      decision_checklist: lastSnapshot.checklist,
+      items: lastSnapshot.items,
+    });
   }
 
   async function handleCopy(target: "brief" | "questions") {
@@ -606,6 +658,12 @@ export default function HomePage() {
                     >
                       Questions ({editableQuestions.length})
                     </a>
+                    <a
+                      href="#section-patcher"
+                      className="underline decoration-slate-300 underline-offset-2 hover:text-slate-900"
+                    >
+                      Reply Patcher
+                    </a>
                   </nav>
                 </div>
 
@@ -842,6 +900,15 @@ export default function HomePage() {
                     </ol>
                   )}
                 </div>
+
+                {/* Client Reply Patcher */}
+                <ReplyPatcher
+                  currentBrief={editableBrief}
+                  checklist={analysis.decision_checklist}
+                  canUndo={undoStack.length > 0}
+                  onApplyApproved={handleApplyApprovedPatches}
+                  onUndo={handleUndoLastPatch}
+                />
               </div>
             )}
         </section>
