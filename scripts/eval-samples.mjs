@@ -1,6 +1,11 @@
 #!/usr/bin/env node
 
+if (typeof process.stdout.setDefaultEncoding === "function") {
+  process.stdout.setDefaultEncoding("utf8");
+}
+
 const BASE_URL = process.argv[2] || "http://localhost:3000";
+const DELAY_MS = 3000;
 
 const SAMPLES = [
   {
@@ -45,45 +50,86 @@ const SAMPLES = [
   },
 ];
 
+function writeLine(text = "") {
+  process.stdout.write(Buffer.from(`${text}\n`, "utf8"));
+}
+
+function sleep(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+async function callAnalyse(text) {
+  const res = await fetch(`${BASE_URL}/api/analyse`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ text }),
+  });
+
+  if (!res.ok) {
+    return { ok: false, status: res.status };
+  }
+
+  const data = await res.json();
+  return { ok: true, data };
+}
+
 async function main() {
-  console.log(`Evaluating 10 samples against ${BASE_URL}/api/analyse...\n`);
+  writeLine(`Evaluating 10 samples against ${BASE_URL}/api/analyse (3s spacing, 1 retry on fallback)...`);
+  writeLine();
 
-  for (const sample of SAMPLES) {
-    const res = await fetch(`${BASE_URL}/api/analyse`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ text: sample.text }),
-    });
+  for (let idx = 0; idx < SAMPLES.length; idx++) {
+    const sample = SAMPLES[idx];
+    let attempt = await callAnalyse(sample.text);
 
-    if (!res.ok) {
-      console.log(`Sample ${sample.id}: HTTP ${res.status}`);
-      continue;
+    if (attempt.ok && attempt.data.source === "fallback") {
+      const reason = attempt.data.fallback_reason || "no reason given";
+      writeLine(
+        `Sample ${sample.id}: initial attempt used fallback (${reason}); waiting 3s to retry once...`
+      );
+      await sleep(DELAY_MS);
+      attempt = await callAnalyse(sample.text);
     }
 
-    const data = await res.json();
-    const r = data.result;
-    const confirmed = r.items.filter((i) => i.status === "Confirmed");
-    const unclear = r.items.filter((i) => i.status === "Unclear");
-    const rejected = r.items.filter((i) => i.status === "Needs manual check");
-    const missingKeys = Object.entries(r.decision_checklist)
-      .filter(([, status]) => status === "Missing")
-      .map(([key]) => key);
+    if (!attempt.ok) {
+      writeLine(`Sample ${sample.id}: HTTP ${attempt.status}`);
+      writeLine();
+    } else {
+      const data = attempt.data;
+      const r = data.result;
+      const confirmed = r.items.filter((i) => i.status === "Confirmed");
+      const unclear = r.items.filter((i) => i.status === "Unclear");
+      const rejected = r.items.filter((i) => i.status === "Needs manual check");
+      const missingKeys = Object.entries(r.decision_checklist)
+        .filter(([, status]) => status === "Missing")
+        .map(([key]) => key);
 
-    console.log(`--- Sample ${sample.id} (source: ${data.source}) ---`);
-    console.log(`valid_request: ${r.is_valid_request}`);
-    console.log(
-      `Confirmed (${confirmed.length}): ${confirmed.map((i) => `${i.category}="${i.summary}"`).join("; ") || "none"}`
-    );
-    console.log(
-      `Unclear (${unclear.length}): ${unclear.map((i) => `${i.category}="${i.summary}"`).join("; ") || "none"}`
-    );
-    console.log(`Rejected quotes (Needs manual check): ${rejected.length}`);
-    console.log(`Missing checklist (${missingKeys.length}): ${missingKeys.join(", ") || "none"}`);
-    console.log(`Tensions: ${r.tensions.length}`);
-    console.log(
-      `Questions (${r.client_questions.length}): ${r.client_questions.map((q) => `[${q.priority}:${q.category}] ${q.question}`).join(" | ")}`
-    );
-    console.log("");
+      writeLine(`--- Sample ${sample.id} (source: ${data.source}) ---`);
+      if (data.source === "fallback") {
+        writeLine(
+          `fallback_reason: ${data.fallback_reason || "no reason given"}`
+        );
+      }
+      writeLine(`valid_request: ${r.is_valid_request}`);
+      writeLine(
+        `Confirmed (${confirmed.length}): ${confirmed.map((i) => `${i.category}="${i.summary}"`).join("; ") || "none"}`
+      );
+      writeLine(
+        `Unclear (${unclear.length}): ${unclear.map((i) => `${i.category}="${i.summary}"`).join("; ") || "none"}`
+      );
+      writeLine(`Rejected quotes (Needs manual check): ${rejected.length}`);
+      writeLine(
+        `Missing checklist (${missingKeys.length}): ${missingKeys.join(", ") || "none"}`
+      );
+      writeLine(`Tensions: ${r.tensions.length}`);
+      writeLine(
+        `Questions (${r.client_questions.length}): ${r.client_questions.map((q) => `[${q.priority}:${q.category}] ${q.question}`).join(" | ")}`
+      );
+      writeLine();
+    }
+
+    if (idx < SAMPLES.length - 1) {
+      await sleep(DELAY_MS);
+    }
   }
 }
 

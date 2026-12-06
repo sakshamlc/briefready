@@ -1,0 +1,92 @@
+Evaluating 10 samples against http://localhost:3000/api/analyse...
+
+--- Sample 1 (source: fallback) ---
+valid_request: true
+Confirmed (0): none
+Unclear (3): deliverable="Requested deliverable (website) — confirm exact scope"; features="Mentioned "menu" — details need confirmation"; deadline="Mentioned "quickly" — details need confirmation"
+Rejected quotes (Needs manual check): 0
+Missing checklist (6): pages, content, responsibilities, budget, hosting, definition_of_done
+Tensions: 1
+Questions (7): [High:pages] Which exact pages, screens, or deliverables are needed, and how many total? | [High:features] To balance keeping things simple with ordering, do you only need an enquiry form or full online payments? | [High:deadline] What is the exact target launch date or milestone, and are there any interim review dates? | [High:budget] What is your target budget range for this project? | [High:definition_of_done] What specific test or outcome must be working for you to consider the project finished? | [Medium:content] Who will supply the final text, images, or other content assets, and when will they be ready? | [Medium:hosting] Where should the project be hosted, and who owns the domain and hosting account?
+
+--- Sample 2 (source: ai) ---
+valid_request: true
+Confirmed (1): deliverable="An app for a gym"
+Unclear (2): constraint="Nice appearance"; deadline="Soon timeline"
+Rejected quotes (Needs manual check): 0
+Missing checklist (7): pages, features, content, responsibilities, budget, hosting, definition_of_done
+Tensions: 0
+Questions (7): [High:deadline] By what exact date do you need your app finished? | [High:pages] What specific screens or pages do you want in your app? | [High:features] What core features do you need in your app? | [Medium:budget] What is your budget for your app? | [Medium:hosting] Where do you want your app hosted or published? | [Low:definition_of_done] What needs to be accomplished for you to consider your app complete? | [Low:responsibilities] Will you provide all the content for your app, or do you need help with that?
+
+--- Sample 3 (source: ai) ---
+valid_request: true
+Confirmed (0): none
+Unclear (3): deliverable="Logo design"; deliverable="Social posts"; budget="Tight budget"
+Rejected quotes (Needs manual check): 0
+Missing checklist (6): pages, content, responsibilities, deadline, hosting, definition_of_done
+Tensions: 0
+Questions (7): [High:deliverable] Do you want us to include social posts in your project scope? | [High:budget] What is your specific budget range for your project? | [High:deadline] When do you need your project completed? | [High:pages] Which exact pages, screens, or deliverables are needed, and how many total? | [Medium:definition_of_done] What criteria must be met for your project to be considered complete? | [Medium:content] Do you have existing brand assets or content ready for your logo and social posts? | [Low:responsibilities] Who will be responsible for reviewing and approving the final designs?
+
+--- Sample 4 (source: ai) ---
+valid_request: true
+Confirmed (5): deliverable="Build a 4 page site"; pages="Home, Services, About, Contact"; budget="Budget Rs 25,000"; deadline="Deadline 20 January"; content="We will provide text and photos"
+Unclear (0): none
+Rejected quotes (Needs manual check): 0
+Missing checklist (3): features, hosting, definition_of_done
+Tensions: 0
+Questions (4): [High:features] What specific features do you want included on your pages? | [High:definition_of_done] What is your definition of done for this project? | [Medium:hosting] Who will be responsible for setting up your hosting and domain? | [Medium:responsibilities] Are there any specific responsibilities you expect us to handle beyond building the site?
+
+--- Sample 5 (source: ai) ---
+valid_request: true
+Confirmed (3): deliverable="Need a landing page with a signup form"; hosting="Hosting on Vercel"; definition_of_done="Done when the form emails us each signup"
+Unclear (0): none
+Rejected quotes (Needs manual check): 0
+Missing checklist (4): content, responsibilities, deadline, budget
+Tensions: 0
+Questions (6): [High:pages] What sections or information do you want on your landing page? | [High:features] Which exact features are required for v1, and which ones should be excluded? | [Medium:budget] What is your budget for this project? | [Medium:deadline] When do you need your landing page completed by? | [Low:content] Do you have all your content and images ready? | [Low:responsibilities] Will you be providing the design and copy, or do you need help with that?
+
+--- Sample 6 (source: ai) ---
+valid_request: true
+Confirmed (2): features="No online payments"; features="Customers only send an enquiry"
+Unclear (0): none
+Rejected quotes (Needs manual check): 0
+Missing checklist (7): pages, content, responsibilities, deadline, budget, hosting, definition_of_done
+Tensions: 0
+Questions (7): [High:deliverable] What exactly do you want built? | [High:definition_of_done] What does a completed project look like to you? | [Medium:pages] How many pages do you need? | [Medium:budget] What is your budget for this project? | [Medium:deadline] When do you need this completed by? | [Low:hosting] Who will handle hosting? | [Low:responsibilities] Who is responsible for providing the content?
+
+--- Sample 7 (source: ai) ---
+valid_request: true
+Confirmed (2): features="Do not include a blog"; pages="Gallery and a contact page"
+Unclear (0): none
+Rejected quotes (Needs manual check): 0
+Missing checklist (6): content, responsibilities, deadline, budget, hosting, definition_of_done
+Tensions: 0
+Questions (7): [High:deliverable] What exactly do you want built? | [High:definition_of_done] What does a successful completion look like for your project? | [Medium:budget] What is your budget for this project? | [Medium:deadline] When do you need your project completed by? | [Medium:hosting] Who will be handling your hosting? | [Low:content] Do you have all your content ready? | [Low:responsibilities] Who will be responsible for each part of the work?
+
+--- Sample 8 (source: ai) ---
+valid_request: true
+Confirmed (4): features="Add chat"; features="Add bookings"; features="Add payments"; features="Add a members area"
+Unclear (1): constraint="Keep it very simple"
+Rejected quotes (Needs manual check): 0
+Missing checklist (7): pages, content, responsibilities, deadline, budget, hosting, definition_of_done
+Tensions: 1
+Questions (7): [High:deliverable] What exactly do you want built? | [High:features] Since you want to keep things simple, which of these features are essential for version 1? | [High:definition_of_done] What does your finished product need to include for you to consider it complete? | [Medium:pages] What pages do you need? | [Medium:deadline] When do you need your project completed? | [Medium:budget] What is your budget for this project? | [Low:hosting] Who will handle your hosting and deployment?
+
+--- Sample 9 (source: ai) ---
+valid_request: false
+Confirmed (0): none
+Unclear (0): none
+Rejected quotes (Needs manual check): 0
+Missing checklist (8): pages, features, content, responsibilities, deadline, budget, hosting, definition_of_done
+Tensions: 0
+Questions (0): 
+
+--- Sample 10 (source: ai) ---
+valid_request: false
+Confirmed (0): none
+Unclear (0): none
+Rejected quotes (Needs manual check): 0
+Missing checklist (8): pages, features, content, responsibilities, deadline, budget, hosting, definition_of_done
+Tensions: 0
+Questions (0): 
+
