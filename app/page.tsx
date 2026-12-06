@@ -77,6 +77,7 @@ export default function HomePage() {
     null
   );
   const [undoStack, setUndoStack] = useState<BriefSnapshot[]>([]);
+  const [analysisVersion, setAnalysisVersion] = useState(0);
   const [hydrated, setHydrated] = useState(false);
 
   useEffect(() => {
@@ -192,6 +193,7 @@ export default function HomePage() {
       setEditableBrief(buildInitialEditableBrief(validated.result));
       setEditableQuestions(validated.result.client_questions);
       setUndoStack([]);
+      setAnalysisVersion((v) => v + 1);
     } catch {
       setErrorMessage("Could not reach the analysis endpoint. Please try again.");
     } finally {
@@ -903,6 +905,7 @@ export default function HomePage() {
 
                 {/* Client Reply Patcher */}
                 <ReplyPatcher
+                  key={analysisVersion}
                   currentBrief={editableBrief}
                   checklist={analysis.decision_checklist}
                   canUndo={undoStack.length > 0}
