@@ -3,15 +3,21 @@
 import { useEffect, useState } from "react";
 import {
   AlertCircle,
+  AlertTriangle,
   Check,
+  CheckCircle2,
+  ClipboardCheck,
   Copy,
   FileText,
+  HelpCircle,
   Info,
   Loader2,
   RotateCcw,
   ShieldAlert,
   Sparkles,
 } from "lucide-react";
+import { HighlightedSourcePane } from "@/components/HighlightedSourcePane";
+import { ReviewItemsList } from "@/components/ReviewItemsList";
 import { StatusBadge } from "@/components/StatusBadge";
 import {
   buildInitialEditableBrief,
@@ -22,6 +28,7 @@ import { DEFAULT_SAMPLE_TEXT } from "@/lib/samples";
 import {
   AnalyseResponseSchema,
   Analysis,
+  AnalysisItem,
   CHECKLIST_KEYS,
   CHECKLIST_LABELS,
   ChecklistKey,
@@ -32,12 +39,15 @@ import {
   MAX_INPUT_LENGTH,
   MIN_INPUT_LENGTH,
   OPEN_FIELD_VALUE,
+  QUESTION_PRIORITIES,
+  QuestionPriority,
 } from "@/lib/schema";
 
 const DRAFT_STORAGE_KEY = "briefready:draft:v1";
 
 interface SavedDraft {
   inputText: string;
+  analysedText?: string;
   analysis: Analysis | null;
   source: "ai" | "fallback" | null;
   fallbackReason: string | null;
@@ -47,6 +57,7 @@ interface SavedDraft {
 
 export default function HomePage() {
   const [inputText, setInputText] = useState("");
+  const [analysedText, setAnalysedText] = useState("");
   const [analysis, setAnalysis] = useState<Analysis | null>(null);
   const [source, setSource] = useState<"ai" | "fallback" | null>(null);
   const [fallbackReason, setFallbackReason] = useState<string | null>(null);
@@ -70,6 +81,11 @@ export default function HomePage() {
         const parsed = JSON.parse(raw) as Partial<SavedDraft>;
         if (typeof parsed.inputText === "string") {
           setInputText(parsed.inputText);
+        }
+        if (typeof parsed.analysedText === "string") {
+          setAnalysedText(parsed.analysedText);
+        } else if (typeof parsed.inputText === "string") {
+          setAnalysedText(parsed.inputText.trim());
         }
         if (parsed.analysis) {
           setAnalysis(parsed.analysis);
@@ -98,6 +114,7 @@ export default function HomePage() {
     if (!hydrated) return;
     const draft: SavedDraft = {
       inputText,
+      analysedText,
       analysis,
       source,
       fallbackReason,
@@ -112,6 +129,7 @@ export default function HomePage() {
   }, [
     hydrated,
     inputText,
+    analysedText,
     analysis,
     source,
     fallbackReason,
@@ -162,6 +180,7 @@ export default function HomePage() {
       }
 
       const validated = AnalyseResponseSchema.parse(payload);
+      setAnalysedText(textToAnalyse);
       setAnalysis(validated.result);
       setSource(validated.source);
       setFallbackReason(validated.fallback_reason ?? null);
@@ -182,6 +201,7 @@ export default function HomePage() {
 
   function handleClearAll() {
     setInputText("");
+    setAnalysedText("");
     setAnalysis(null);
     setSource(null);
     setFallbackReason(null);
@@ -207,6 +227,19 @@ export default function HomePage() {
     });
   }
 
+  function updateItem(
+    id: string,
+    patch: Partial<Pick<AnalysisItem, "summary" | "status">>
+  ) {
+    if (!analysis) return;
+    setAnalysis({
+      ...analysis,
+      items: analysis.items.map((item) =>
+        item.id === id ? { ...item, ...patch } : item
+      ),
+    });
+  }
+
   function updateBriefField(field: keyof EditableBrief, value: string) {
     if (!editableBrief) return;
     setEditableBrief({
@@ -215,9 +248,12 @@ export default function HomePage() {
     });
   }
 
-  function updateQuestionText(index: number, value: string) {
+  function updateQuestion(
+    index: number,
+    patch: Partial<Pick<ClientQuestion, "question" | "priority">>
+  ) {
     setEditableQuestions((prev) =>
-      prev.map((q, i) => (i === index ? { ...q, question: value } : q))
+      prev.map((q, i) => (i === index ? { ...q, ...patch } : q))
     );
   }
 
@@ -236,16 +272,37 @@ export default function HomePage() {
     }
   }
 
+  const checklistCounts = analysis
+    ? CHECKLIST_KEYS.reduce(
+        (acc, key) => {
+          acc[analysis.decision_checklist[key]] += 1;
+          return acc;
+        },
+        {
+          Confirmed: 0,
+          Unclear: 0,
+          Missing: 0,
+          "Needs manual check": 0,
+        } as Record<ItemStatus, number>
+      )
+    : null;
+
   return (
     <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8">
       <header className="flex flex-col gap-3 border-b border-slate-200 pb-5 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-slate-900">
-            BriefReady
-          </h1>
+          <div className="flex items-center gap-2">
+            <ClipboardCheck
+              className="h-6 w-6 text-slate-900"
+              aria-hidden="true"
+            />
+            <h1 className="text-2xl font-semibold tracking-tight text-slate-900">
+              BriefReady
+            </h1>
+          </div>
           <p className="mt-1 text-sm text-slate-600">
-            Separate confirmed facts from unclear wording and missing decisions
-            before quoting or building.
+            Turn one vague client message into verified scope, an 8-point
+            checklist, and prioritised client questions.
           </p>
         </div>
 
@@ -271,11 +328,11 @@ export default function HomePage() {
         </div>
       </header>
 
-      <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-2">
-        {/* Left Pane: Original Request */}
+      <div className="mt-6 grid grid-cols-1 items-start gap-6 lg:grid-cols-2">
+        {/* Left Pane: Original Request & Verified Highlights */}
         <section
           aria-labelledby="request-heading"
-          className="flex flex-col gap-4 rounded-lg border border-slate-200 bg-white p-5 shadow-xs"
+          className="flex flex-col gap-4 rounded-lg border border-slate-200 bg-white p-5 shadow-xs lg:sticky lg:top-6"
         >
           <div className="flex items-center justify-between">
             <h2
@@ -284,7 +341,7 @@ export default function HomePage() {
             >
               Original Client Request
             </h2>
-            <span className="text-xs text-slate-500">
+            <span className="text-xs font-medium text-slate-500">
               {trimmedLength} / {MAX_INPUT_LENGTH} chars
             </span>
           </div>
@@ -298,9 +355,9 @@ export default function HomePage() {
               aria-hidden="true"
             />
             <p>
-              <strong>Privacy notice:</strong> Remove client names, emails,
-              phone numbers, and confidential or NDA details before pasting.
-              Drafts stay in your browser only.
+              <strong>Privacy notice:</strong> This app uses a free AI tier.
+              Remove client names, emails, phone numbers, and confidential or
+              NDA details before pasting. Drafts stay in your browser only.
             </p>
           </div>
 
@@ -320,7 +377,7 @@ export default function HomePage() {
             </label>
             <textarea
               id="client-request-input"
-              rows={8}
+              rows={7}
               value={inputText}
               onChange={(e) => setInputText(e.target.value)}
               placeholder="Paste a WhatsApp, email, or chat message from a client..."
@@ -343,7 +400,7 @@ export default function HomePage() {
             <button
               type="submit"
               disabled={loading}
-              className="inline-flex items-center justify-center gap-2 rounded-md bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-slate-500 focus:ring-offset-2 disabled:opacity-60"
+              className="inline-flex items-center justify-center gap-2 rounded-md bg-slate-900 px-4 py-2.5 text-sm font-medium text-white hover:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-slate-500 focus:ring-offset-2 disabled:opacity-60"
             >
               {loading ? (
                 <>
@@ -359,24 +416,22 @@ export default function HomePage() {
             </button>
           </form>
 
-          {analysis && analysis.is_valid_request && (
-            <div className="mt-2 space-y-2 border-t border-slate-200 pt-4">
-              <h3 className="text-sm font-medium text-slate-800">
-                Submitted Wording (read-only reference)
-              </h3>
-              <p className="whitespace-pre-wrap rounded-md border border-slate-200 bg-slate-50 p-3 text-sm leading-relaxed text-slate-800">
-                {inputText.trim()}
-              </p>
-            </div>
+          {analysis && analysis.is_valid_request && analysedText && (
+            <HighlightedSourcePane
+              analysedText={analysedText}
+              items={analysis.items}
+              vagueTerms={analysis.vague_terms}
+              isStale={inputText.trim() !== analysedText.trim()}
+            />
           )}
         </section>
 
-        {/* Right Pane: Structured Review */}
+        {/* Right Pane: Structured Review, Editable Brief & Questions */}
         <section
           aria-labelledby="review-heading"
-          className="flex flex-col gap-4 rounded-lg border border-slate-200 bg-white p-5 shadow-xs"
+          className="flex flex-col gap-5 rounded-lg border border-slate-200 bg-white p-5 shadow-xs"
         >
-          <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-4">
             <h2
               id="review-heading"
               className="text-base font-semibold text-slate-900"
@@ -389,11 +444,14 @@ export default function HomePage() {
                 <button
                   type="button"
                   onClick={() => void handleCopy("brief")}
-                  className="inline-flex items-center gap-1.5 rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-slate-500"
+                  className="inline-flex items-center gap-1.5 rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-800 hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-slate-500"
                 >
                   {copiedTarget === "brief" ? (
                     <>
-                      <Check className="h-3.5 w-3.5" aria-hidden="true" />
+                      <Check
+                        className="h-3.5 w-3.5 text-emerald-700"
+                        aria-hidden="true"
+                      />
                       <span>Copied brief</span>
                     </>
                   ) : (
@@ -406,7 +464,7 @@ export default function HomePage() {
                 <button
                   type="button"
                   onClick={() => void handleCopy("questions")}
-                  className="inline-flex items-center gap-1.5 rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-slate-500"
+                  className="inline-flex items-center gap-1.5 rounded-md bg-slate-900 px-3 py-1.5 text-xs font-medium text-white hover:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-slate-500"
                 >
                   {copiedTarget === "questions" ? (
                     <>
@@ -440,14 +498,16 @@ export default function HomePage() {
           )}
 
           {loading && (
-            <div className="flex flex-col items-center justify-center gap-2 rounded-md border border-dashed border-slate-200 py-12 text-sm text-slate-600">
+            <div className="flex flex-col items-center justify-center gap-2 rounded-md border border-dashed border-slate-200 py-14 text-sm text-slate-600">
               <Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" />
-              <span>Checking scope items and 8 mandatory decisions...</span>
+              <span>
+                Verifying quotes and checking 8 mandatory scope decisions...
+              </span>
             </div>
           )}
 
           {!loading && !analysis && (
-            <div className="flex flex-col items-center justify-center gap-2 rounded-md border border-dashed border-slate-200 py-12 text-center text-sm text-slate-600">
+            <div className="flex flex-col items-center justify-center gap-2 rounded-md border border-dashed border-slate-200 py-14 text-center text-sm text-slate-600">
               <FileText className="h-6 w-6 text-slate-400" aria-hidden="true" />
               <p className="max-w-sm">
                 Paste a client message on the left or click{" "}
@@ -472,218 +532,306 @@ export default function HomePage() {
             </div>
           )}
 
-          {!loading && analysis && analysis.is_valid_request && editableBrief && (
-            <div className="space-y-6">
-              {/* 8-Point Decision Checklist */}
-              <div>
-                <h3 className="text-sm font-semibold text-slate-900">
-                  8-Point Decision Checklist
-                </h3>
-                <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2">
-                  {CHECKLIST_KEYS.map((key) => (
-                    <div
-                      key={key}
-                      className="flex items-center justify-between gap-2 rounded-md border border-slate-200 bg-slate-50 px-3 py-2"
-                    >
-                      <div className="min-w-0">
-                        <label
-                          htmlFor={`checklist-${key}`}
-                          className="block text-xs font-medium text-slate-700"
-                        >
-                          {CHECKLIST_LABELS[key]}
-                        </label>
-                        <div className="mt-1">
-                          <StatusBadge status={analysis.decision_checklist[key]} />
-                        </div>
-                      </div>
-                      <select
-                        id={`checklist-${key}`}
-                        aria-label={`${CHECKLIST_LABELS[key]} status`}
-                        value={analysis.decision_checklist[key]}
-                        onChange={(e) =>
-                          updateChecklistStatus(
-                            key,
-                            e.target.value as ItemStatus
-                          )
-                        }
-                        className="rounded border border-slate-300 bg-white px-2 py-1 text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-slate-500"
-                      >
-                        {ITEM_STATUSES.map((statusOption) => (
-                          <option key={statusOption} value={statusOption}>
-                            {statusOption}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-                  ))}
-                </div>
-              </div>
-
-              {/* Extracted Items */}
-              <div>
-                <h3 className="text-sm font-semibold text-slate-900">
-                  Extracted Items ({analysis.items.length})
-                </h3>
-                {analysis.items.length === 0 ? (
-                  <p className="mt-1 text-xs text-slate-600">
-                    No explicit scope items extracted.
-                  </p>
-                ) : (
-                  <ul className="mt-2 space-y-2">
-                    {analysis.items.map((item) => (
-                      <li
-                        key={item.id}
-                        className="rounded-md border border-slate-200 p-3 text-sm"
-                      >
-                        <div className="flex flex-wrap items-center justify-between gap-2">
-                          <span className="font-medium text-slate-900">
-                            {item.summary}
-                          </span>
-                          <StatusBadge status={item.status} />
-                        </div>
-                        {item.quote && (
-                          <p className="mt-1 text-xs text-slate-700">
-                            Quote: &ldquo;{item.quote}&rdquo;
-                          </p>
-                        )}
-                        <p className="mt-1 text-xs text-slate-500">
-                          {item.reason}
-                        </p>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </div>
-
-              {/* Vague Terms */}
-              {analysis.vague_terms.length > 0 && (
-                <div>
-                  <h3 className="text-sm font-semibold text-slate-900">
-                    Flagged Vague Terms ({analysis.vague_terms.length})
-                  </h3>
-                  <ul className="mt-2 space-y-1.5">
-                    {analysis.vague_terms.map((vague, index) => (
-                      <li
-                        key={`${vague.term}-${index}`}
-                        className="rounded-md border border-amber-200 bg-amber-50/70 px-3 py-2 text-xs text-amber-950"
-                      >
-                        <span className="font-semibold">
-                          &ldquo;{vague.term}&rdquo;
-                        </span>{" "}
-                        — {vague.why_vague}
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              )}
-
-              {/* Editable Brief */}
-              <div>
-                <h3 className="text-sm font-semibold text-slate-900">
-                  Editable Draft Brief (open fields marked &ldquo;
-                  {OPEN_FIELD_VALUE}&rdquo;)
-                </h3>
-                <div className="mt-2 space-y-3">
-                  <div>
-                    <label
-                      htmlFor="brief-deliverable"
-                      className="block text-xs font-medium text-slate-700"
-                    >
-                      Deliverable
-                    </label>
-                    <input
-                      id="brief-deliverable"
-                      type="text"
-                      value={editableBrief.deliverable}
-                      onChange={(e) =>
-                        updateBriefField("deliverable", e.target.value)
-                      }
-                      className="mt-1 w-full rounded-md border border-slate-300 px-2.5 py-1.5 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-500"
-                    />
+          {!loading &&
+            analysis &&
+            analysis.is_valid_request &&
+            editableBrief &&
+            checklistCounts && (
+              <div className="space-y-6">
+                {/* Summary Strip & Jump Links */}
+                <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-slate-200 bg-slate-50 px-3 py-2.5">
+                  <div className="flex flex-wrap items-center gap-3 text-xs">
+                    <span className="inline-flex items-center gap-1 font-medium text-emerald-900">
+                      <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span>{checklistCounts.Confirmed} Confirmed</span>
+                    </span>
+                    <span className="inline-flex items-center gap-1 font-medium text-amber-900">
+                      <AlertTriangle
+                        className="h-3.5 w-3.5"
+                        aria-hidden="true"
+                      />
+                      <span>{checklistCounts.Unclear} Unclear</span>
+                    </span>
+                    <span className="inline-flex items-center gap-1 font-medium text-slate-700">
+                      <HelpCircle className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span>{checklistCounts.Missing} Missing</span>
+                    </span>
+                    {checklistCounts["Needs manual check"] > 0 && (
+                      <span className="inline-flex items-center gap-1 font-medium text-rose-900">
+                        <ShieldAlert
+                          className="h-3.5 w-3.5"
+                          aria-hidden="true"
+                        />
+                        <span>
+                          {checklistCounts["Needs manual check"]} Needs check
+                        </span>
+                      </span>
+                    )}
                   </div>
 
-                  {CHECKLIST_KEYS.map((key) => (
-                    <div key={key}>
-                      <label
-                        htmlFor={`brief-${key}`}
-                        className="block text-xs font-medium text-slate-700"
+                  <nav
+                    aria-label="Review sections"
+                    className="flex flex-wrap gap-2 text-xs font-medium text-slate-700"
+                  >
+                    <a
+                      href="#section-checklist"
+                      className="underline decoration-slate-300 underline-offset-2 hover:text-slate-900"
+                    >
+                      Checklist
+                    </a>
+                    <a
+                      href="#section-items"
+                      className="underline decoration-slate-300 underline-offset-2 hover:text-slate-900"
+                    >
+                      Items
+                    </a>
+                    <a
+                      href="#section-brief"
+                      className="underline decoration-slate-300 underline-offset-2 hover:text-slate-900"
+                    >
+                      Brief
+                    </a>
+                    <a
+                      href="#section-questions"
+                      className="underline decoration-slate-300 underline-offset-2 hover:text-slate-900"
+                    >
+                      Questions ({editableQuestions.length})
+                    </a>
+                  </nav>
+                </div>
+
+                {/* 8-Point Decision Checklist */}
+                <div id="section-checklist">
+                  <h3 className="text-sm font-semibold text-slate-900">
+                    8-Point Decision Checklist
+                  </h3>
+                  <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2">
+                    {CHECKLIST_KEYS.map((key) => (
+                      <div
+                        key={key}
+                        className="flex items-center justify-between gap-2 rounded-md border border-slate-200 bg-slate-50 px-3 py-2"
                       >
-                        {CHECKLIST_LABELS[key]}
-                      </label>
+                        <div className="min-w-0">
+                          <label
+                            htmlFor={`checklist-${key}`}
+                            className="block text-xs font-medium text-slate-700"
+                          >
+                            {CHECKLIST_LABELS[key]}
+                          </label>
+                          <div className="mt-1">
+                            <StatusBadge
+                              status={analysis.decision_checklist[key]}
+                            />
+                          </div>
+                        </div>
+                        <select
+                          id={`checklist-${key}`}
+                          aria-label={`${CHECKLIST_LABELS[key]} status`}
+                          value={analysis.decision_checklist[key]}
+                          onChange={(e) =>
+                            updateChecklistStatus(
+                              key,
+                              e.target.value as ItemStatus
+                            )
+                          }
+                          className="rounded border border-slate-300 bg-white px-2 py-1 text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-slate-500"
+                        >
+                          {ITEM_STATUSES.map((statusOption) => (
+                            <option key={statusOption} value={statusOption}>
+                              {statusOption}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Extracted Items (Editable) */}
+                <div id="section-items">
+                  <div className="flex items-center justify-between">
+                    <h3 className="text-sm font-semibold text-slate-900">
+                      Extracted Items ({analysis.items.length})
+                    </h3>
+                    <span className="text-xs text-slate-500">
+                      Editable — check summaries against quotes
+                    </span>
+                  </div>
+                  <ReviewItemsList
+                    items={analysis.items}
+                    onUpdateItem={updateItem}
+                  />
+                </div>
+
+                {/* Vague Terms */}
+                {analysis.vague_terms.length > 0 && (
+                  <div>
+                    <h3 className="text-sm font-semibold text-slate-900">
+                      Flagged Vague Terms ({analysis.vague_terms.length})
+                    </h3>
+                    <ul className="mt-2 space-y-1.5">
+                      {analysis.vague_terms.map((vague, index) => (
+                        <li
+                          key={`${vague.term}-${index}`}
+                          className="rounded-md border border-amber-200 bg-amber-50/70 px-3 py-2 text-xs text-amber-950"
+                        >
+                          <span className="font-semibold">
+                            &ldquo;{vague.term}&rdquo;
+                          </span>{" "}
+                          — {vague.why_vague}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+
+                {/* Editable Brief */}
+                <div id="section-brief">
+                  <h3 className="text-sm font-semibold text-slate-900">
+                    Editable Draft Brief (open fields marked &ldquo;
+                    {OPEN_FIELD_VALUE}&rdquo;)
+                  </h3>
+                  <div className="mt-2 space-y-3">
+                    <div>
+                      <div className="flex items-center justify-between">
+                        <label
+                          htmlFor="brief-deliverable"
+                          className="block text-xs font-medium text-slate-700"
+                        >
+                          Deliverable
+                        </label>
+                        {editableBrief.deliverable.trim() ===
+                          OPEN_FIELD_VALUE && (
+                          <span className="text-[11px] font-medium text-slate-500">
+                            Open
+                          </span>
+                        )}
+                      </div>
                       <input
-                        id={`brief-${key}`}
+                        id="brief-deliverable"
                         type="text"
-                        value={editableBrief[key]}
-                        onChange={(e) => updateBriefField(key, e.target.value)}
+                        value={editableBrief.deliverable}
+                        onChange={(e) =>
+                          updateBriefField("deliverable", e.target.value)
+                        }
                         className="mt-1 w-full rounded-md border border-slate-300 px-2.5 py-1.5 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-500"
                       />
                     </div>
-                  ))}
 
-                  <div>
-                    <label
-                      htmlFor="brief-notes"
-                      className="block text-xs font-medium text-slate-700"
-                    >
-                      Additional Notes
-                    </label>
-                    <textarea
-                      id="brief-notes"
-                      rows={2}
-                      value={editableBrief.notes}
-                      onChange={(e) =>
-                        updateBriefField("notes", e.target.value)
-                      }
-                      placeholder="Optional internal scoping notes..."
-                      className="mt-1 w-full rounded-md border border-slate-300 px-2.5 py-1.5 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-500"
-                    />
+                    {CHECKLIST_KEYS.map((key) => (
+                      <div key={key}>
+                        <div className="flex items-center justify-between">
+                          <label
+                            htmlFor={`brief-${key}`}
+                            className="block text-xs font-medium text-slate-700"
+                          >
+                            {CHECKLIST_LABELS[key]}
+                          </label>
+                          {editableBrief[key].trim() === OPEN_FIELD_VALUE && (
+                            <span className="text-[11px] font-medium text-slate-500">
+                              Open
+                            </span>
+                          )}
+                        </div>
+                        <input
+                          id={`brief-${key}`}
+                          type="text"
+                          value={editableBrief[key]}
+                          onChange={(e) => updateBriefField(key, e.target.value)}
+                          className="mt-1 w-full rounded-md border border-slate-300 px-2.5 py-1.5 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-500"
+                        />
+                      </div>
+                    ))}
+
+                    <div>
+                      <label
+                        htmlFor="brief-notes"
+                        className="block text-xs font-medium text-slate-700"
+                      >
+                        Additional Notes
+                      </label>
+                      <textarea
+                        id="brief-notes"
+                        rows={2}
+                        value={editableBrief.notes}
+                        onChange={(e) =>
+                          updateBriefField("notes", e.target.value)
+                        }
+                        placeholder="Optional internal scoping notes..."
+                        className="mt-1 w-full rounded-md border border-slate-300 px-2.5 py-1.5 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-500"
+                      />
+                    </div>
                   </div>
                 </div>
-              </div>
 
-              {/* Prioritised Client Questions */}
-              <div>
-                <h3 className="text-sm font-semibold text-slate-900">
-                  Prioritised Client Questions ({editableQuestions.length} / 7)
-                </h3>
-                {editableQuestions.length === 0 ? (
-                  <p className="mt-1 text-xs text-slate-600">
-                    No open questions.
-                  </p>
-                ) : (
-                  <ol className="mt-2 space-y-2">
-                    {editableQuestions.map((q, idx) => (
-                      <li
-                        key={`${q.category}-${idx}`}
-                        className="rounded-md border border-slate-200 p-2.5"
-                      >
-                        <div className="mb-1 flex items-center justify-between text-xs">
-                          <span className="font-semibold text-slate-700">
-                            #{idx + 1} · {q.priority} priority ({q.category})
-                          </span>
-                        </div>
-                        <label
-                          htmlFor={`question-${idx}`}
-                          className="sr-only"
+                {/* Prioritised Client Questions */}
+                <div id="section-questions">
+                  <h3 className="text-sm font-semibold text-slate-900">
+                    Prioritised Client Questions ({editableQuestions.length} / 7)
+                  </h3>
+                  {editableQuestions.length === 0 ? (
+                    <p className="mt-1 text-xs text-slate-600">
+                      No open questions.
+                    </p>
+                  ) : (
+                    <ol className="mt-2 space-y-2">
+                      {editableQuestions.map((q, idx) => (
+                        <li
+                          key={`${q.category}-${idx}`}
+                          className="rounded-md border border-slate-200 p-2.5"
                         >
-                          Question {idx + 1}
-                        </label>
-                        <input
-                          id={`question-${idx}`}
-                          type="text"
-                          value={q.question}
-                          onChange={(e) =>
-                            updateQuestionText(idx, e.target.value)
-                          }
-                          className="w-full rounded border border-slate-300 px-2 py-1 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-500"
-                        />
-                      </li>
-                    ))}
-                  </ol>
-                )}
+                          <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+                            <span className="font-semibold text-slate-700">
+                              #{idx + 1} · {q.category}
+                            </span>
+                            <div className="flex items-center gap-1.5">
+                              <label
+                                htmlFor={`question-priority-${idx}`}
+                                className="sr-only"
+                              >
+                                Priority for question {idx + 1}
+                              </label>
+                              <select
+                                id={`question-priority-${idx}`}
+                                value={q.priority}
+                                onChange={(e) =>
+                                  updateQuestion(idx, {
+                                    priority: e.target
+                                      .value as QuestionPriority,
+                                  })
+                                }
+                                className="rounded border border-slate-300 bg-white px-1.5 py-0.5 text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-slate-500"
+                              >
+                                {QUESTION_PRIORITIES.map((priority) => (
+                                  <option key={priority} value={priority}>
+                                    {priority}
+                                  </option>
+                                ))}
+                              </select>
+                            </div>
+                          </div>
+                          <label
+                            htmlFor={`question-${idx}`}
+                            className="sr-only"
+                          >
+                            Question {idx + 1}
+                          </label>
+                          <input
+                            id={`question-${idx}`}
+                            type="text"
+                            value={q.question}
+                            onChange={(e) =>
+                              updateQuestion(idx, { question: e.target.value })
+                            }
+                            className="w-full rounded border border-slate-300 px-2 py-1 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-500"
+                          />
+                        </li>
+                      ))}
+                    </ol>
+                  )}
+                </div>
               </div>
-            </div>
-          )}
+            )}
         </section>
       </div>
     </main>

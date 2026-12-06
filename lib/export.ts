@@ -22,15 +22,23 @@ export function buildInitialEditableBrief(analysis: Analysis): EditableBrief {
     return matching.map((item) => item.summary).join("; ");
   };
 
+  const hasAnyDeliverable = analysis.items.some(
+    (item) => item.category === "deliverable"
+  );
   const deliverableMatches = analysis.items.filter(
     (item) => item.category === "deliverable" && item.status === "Confirmed"
   );
+  const firstConfirmedPages = !hasAnyDeliverable
+    ? analysis.items.find(
+        (item) => item.category === "pages" && item.status === "Confirmed"
+      )
+    : undefined;
 
   return {
     deliverable:
       deliverableMatches.length > 0
         ? deliverableMatches.map((d) => d.summary).join("; ")
-        : OPEN_FIELD_VALUE,
+        : firstConfirmedPages?.summary ?? OPEN_FIELD_VALUE,
     pages: confirmedOrUnclearByCategory("pages"),
     features: confirmedOrUnclearByCategory("features"),
     content: confirmedOrUnclearByCategory("content"),

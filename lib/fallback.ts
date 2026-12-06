@@ -98,7 +98,7 @@ export const CATEGORY_KEYWORDS: Record<ChecklistKey, RegExp[]> = {
   ],
 };
 
-const DELIVERABLE_PATTERN =
+export const DELIVERABLE_PATTERN =
   /\b(?:website|site|web\s+app|mobile\s+app|app|landing\s+page|logo|social\s+posts?)\b/i;
 
 const REQUEST_INTENT_PATTERN =
@@ -115,19 +115,19 @@ const CHECKLIST_TO_ITEM_CATEGORY: Record<ChecklistKey, ItemCategory> = {
   definition_of_done: "definition_of_done",
 };
 
-const QUESTION_TEMPLATES: Record<
+export const QUESTION_TEMPLATES: Record<
   ChecklistKey,
   { priority: QuestionPriority; question: string }
 > = {
   features: {
     priority: "High",
     question:
-      "Which exact features are required for v1, and which ones should be excluded (for example, enquiry form vs. online payments)?",
+      "Which exact features are required for v1, and which ones should be excluded?",
   },
   pages: {
     priority: "High",
     question:
-      "Which exact pages or screens are needed, and how many total pages should be built?",
+      "Which exact pages, screens, or deliverables are needed, and how many total?",
   },
   deadline: {
     priority: "High",
@@ -147,15 +147,15 @@ const QUESTION_TEMPLATES: Record<
   content: {
     priority: "Medium",
     question:
-      "Who will supply the final text, photos, logo, and other assets, and when will they be delivered?",
+      "Who will supply the final text, images, or other content assets, and when will they be ready?",
   },
   responsibilities: {
-    priority: "Medium",
+    priority: "Low",
     question:
       "Which tasks will your team handle versus what you expect us to handle?",
   },
   hosting: {
-    priority: "Low",
+    priority: "Medium",
     question:
       "Where should the project be hosted, and who owns the domain and hosting account?",
   },
@@ -264,13 +264,25 @@ export function runFallbackAnalysis(rawText: string): Analysis {
 
   const vagueTerms = scanVagueTerms(text);
 
-  const openQuestions: ClientQuestion[] = CHECKLIST_KEYS.filter(
-    (key) => checklist[key] !== "Confirmed"
-  ).map((key) => ({
-    priority: QUESTION_TEMPLATES[key].priority,
-    category: key,
-    question: QUESTION_TEMPLATES[key].question,
-  }));
+  const openQuestions: ClientQuestion[] = [];
+
+  if (!deliverableQuote) {
+    openQuestions.push({
+      priority: "High",
+      category: "deliverable",
+      question: "What exactly do you want built?",
+    });
+  }
+
+  for (const key of CHECKLIST_KEYS) {
+    if (checklist[key] !== "Confirmed") {
+      openQuestions.push({
+        priority: QUESTION_TEMPLATES[key].priority,
+        category: key,
+        question: QUESTION_TEMPLATES[key].question,
+      });
+    }
+  }
 
   if (vagueTerms.length > 0 && openQuestions.length < 7) {
     openQuestions.push({

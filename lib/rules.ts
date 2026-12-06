@@ -1,4 +1,9 @@
-import { CATEGORY_KEYWORDS, scanVagueTerms } from "./fallback";
+import {
+  CATEGORY_KEYWORDS,
+  DELIVERABLE_PATTERN,
+  QUESTION_TEMPLATES,
+  scanVagueTerms,
+} from "./fallback";
 import {
   Analysis,
   AnalysisItem,
@@ -179,11 +184,213 @@ export function filterVerifiedTensions(
   return kept;
 }
 
+const GERUND_TO_INFINITIVE: Record<string, string> = {
+  showing: "to show",
+  ordering: "to order",
+  adding: "to add",
+  having: "to have",
+  including: "to include",
+  building: "to build",
+  creating: "to create",
+  displaying: "to display",
+  letting: "to let",
+};
+
+function lowercaseLeadingWord(text: string): string {
+  if (!text) return text;
+  if (/^[A-Z]{2,}\b/.test(text)) return text;
+  return text.charAt(0).toLowerCase() + text.slice(1);
+}
+
+function normalizeQuestionSubject(subject: string): string {
+  const words = subject.trim().split(/\s+/);
+  const first = words[0]?.toLowerCase() ?? "";
+  if (first in GERUND_TO_INFINITIVE) {
+    return [GERUND_TO_INFINITIVE[first], ...words.slice(1)].join(" ");
+  }
+  return subject.trim();
+}
+
+function normalizeQuestionCategory(
+  category: ClientQuestion["category"]
+): ClientQuestion["category"] {
+  if (category === "responsibility") return "responsibilities";
+  if (category === "date") return "deadline";
+  return category;
+}
+
+function isChecklistKey(
+  category: ClientQuestion["category"]
+): category is ChecklistKey {
+  return (CHECKLIST_KEYS as readonly string[]).includes(category);
+}
+
+export function sanitizeAssumptiveQuestion(
+  question: string,
+  hasUnclearScope: boolean
+): string {
+  const trimmed = question.trim();
+  if (!hasUnclearScope) return trimmed;
+
+  const match =
+    /^(?:besides|apart\s+from|aside\s+from|in\s+addition\s+to|other\s+than)\s+([^,?]+?)(?:\s*,|\s+and)\s*(.+)$/i.exec(
+      trimmed
+    );
+  if (!match) {
+    return trimmed;
+  }
+
+  const subject = normalizeQuestionSubject(match[1] ?? "");
+  const rest = lowercaseLeadingWord((match[2] ?? "").trim());
+  if (!subject) return trimmed;
+  if (!rest) return `Do you want ${subject}?`;
+
+  const withPunctuation = /[?!.]$/.test(rest) ? rest : `${rest}?`;
+  return `Do you want ${subject}, and ${withPunctuation}`;
+}
+
+function compareQuestions(
+  a: ClientQuestion,
+  b: ClientQuestion,
+  keepDeliverableFirst: boolean
+): number {
+  if (keepDeliverableFirst) {
+    if (a.category === "deliverable" && b.category !== "deliverable") return -1;
+    if (b.category === "deliverable" && a.category !== "deliverable") return 1;
+  }
+  const priorityDiff = PRIORITY_ORDER[a.priority] - PRIORITY_ORDER[b.priority];
+  if (priorityDiff !== 0) return priorityDiff;
+
+  // At equal priority, rank hosting above vague team-split (responsibilities) questions.
+  if (a.category === "hosting" && b.category === "responsibilities") return -1;
+  if (a.category === "responsibilities" && b.category === "hosting") return 1;
+
+  return 0;
+}
+
 export function prioritizeAndCapQuestions(
-  questions: ClientQuestion[]
+  questions: ClientQuestion[],
+  checklist?: DecisionChecklist,
+  items: AnalysisItem[] = [],
+  sourceText = ""
 ): ClientQuestion[] {
-  return [...questions]
-    .sort((a, b) => PRIORITY_ORDER[a.priority] - PRIORITY_ORDER[b.priority])
+  const hasUnclearScope =
+    items.some((item) => item.status === "Unclear") ||
+    (checklist
+      ? CHECKLIST_KEYS.some((key) => checklist[key] === "Unclear")
+      : false);
+
+  const normalized = questions.map((q) => {
+    const category = normalizeQuestionCategory(q.category);
+    const shouldPromoteToMedium =
+      q.priority === "Low" &&
+      (category === "budget" ||
+        (category === "deadline" && checklist?.deadline === "Missing") ||
+        (category === "pages" && checklist?.pages === "Missing"));
+    const priority: QuestionPriority = shouldPromoteToMedium
+      ? "Medium"
+      : q.priority;
+    return {
+      priority,
+      category,
+      question: sanitizeAssumptiveQuestion(q.question, hasUnclearScope),
+    };
+  });
+
+  const sortedCandidates = [...normalized].sort(
+    (a, b) => PRIORITY_ORDER[a.priority] - PRIORITY_ORDER[b.priority]
+  );
+
+  const seenCategories = new Set<string>();
+  const deduped: ClientQuestion[] = [];
+
+  for (const q of sortedCandidates) {
+    if (isChecklistKey(q.category)) {
+      if (checklist && checklist[q.category] === "Confirmed") {
+        continue;
+      }
+      if (seenCategories.has(q.category)) {
+        continue;
+      }
+      seenCategories.add(q.category);
+      deduped.push(q);
+    } else {
+      if (seenCategories.has(q.category)) {
+        continue;
+      }
+      seenCategories.add(q.category);
+      deduped.push(q);
+    }
+  }
+
+  const hasDeliverableIdentified =
+    items.some(
+      (item) =>
+        (item.category === "deliverable" &&
+          (item.status === "Confirmed" || item.status === "Unclear")) ||
+        (item.category === "pages" && item.status === "Confirmed")
+    ) || (sourceText.length > 0 && DELIVERABLE_PATTERN.test(sourceText));
+
+  if (!hasDeliverableIdentified && checklist && !seenCategories.has("deliverable")) {
+    deduped.unshift({
+      priority: "High",
+      category: "deliverable",
+      question: "What exactly do you want built?",
+    });
+    seenCategories.add("deliverable");
+  }
+
+  if (checklist) {
+    const openTemplateQuestions: ClientQuestion[] = CHECKLIST_KEYS.filter(
+      (key) =>
+        (checklist[key] === "Missing" || checklist[key] === "Unclear") &&
+        !seenCategories.has(key)
+    )
+      .map((key) => ({
+        priority: QUESTION_TEMPLATES[key].priority,
+        category: key,
+        question: QUESTION_TEMPLATES[key].question,
+      }))
+      .sort((a, b) => PRIORITY_ORDER[a.priority] - PRIORITY_ORDER[b.priority]);
+
+    for (const templateQ of openTemplateQuestions) {
+      if (
+        deduped.length < 7 ||
+        (templateQ.category === "definition_of_done" &&
+          checklist.definition_of_done === "Missing")
+      ) {
+        deduped.push(templateQ);
+        seenCategories.add(templateQ.category);
+      }
+    }
+  }
+
+  const keepDeliverableFirst = !hasDeliverableIdentified;
+
+  // Ensure definition_of_done is not dropped by the 7-question cap when Missing.
+  if (
+    checklist?.definition_of_done === "Missing" &&
+    deduped.length > 7
+  ) {
+    const sortedBeforeCap = [...deduped].sort((a, b) =>
+      compareQuestions(a, b, keepDeliverableFirst)
+    );
+    const dodIndex = sortedBeforeCap.findIndex(
+      (q) => q.category === "definition_of_done"
+    );
+    if (dodIndex >= 7) {
+      const [dodQuestion] = sortedBeforeCap.splice(dodIndex, 1);
+      if (dodQuestion) {
+        sortedBeforeCap.splice(6, 1, dodQuestion);
+      }
+    }
+    return sortedBeforeCap
+      .slice(0, 7)
+      .sort((a, b) => compareQuestions(a, b, keepDeliverableFirst));
+  }
+
+  return [...deduped]
+    .sort((a, b) => compareQuestions(a, b, keepDeliverableFirst))
     .slice(0, 7);
 }
 
@@ -228,7 +435,12 @@ export function applyDeterministicRules(
   const decision_checklist = buildDecisionChecklist(sourceText, items);
   const vague_terms = mergeVagueTerms(sourceText, parsed.vague_terms);
   const tensions = filterVerifiedTensions(sourceText, parsed.tensions);
-  const client_questions = prioritizeAndCapQuestions(parsed.client_questions);
+  const client_questions = prioritizeAndCapQuestions(
+    parsed.client_questions,
+    decision_checklist,
+    items,
+    sourceText
+  );
 
   return AnalysisSchema.parse({
     is_valid_request: true,

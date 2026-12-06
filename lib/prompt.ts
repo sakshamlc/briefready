@@ -15,11 +15,17 @@ Extraction rules:
 3. Copy every quote verbatim (character-for-character) from <client_request>. Never paraphrase, fix typos, or invent quotes.
 4. Use status "Confirmed" ONLY for clearly and unambiguously stated facts.
 5. Use status "Unclear" for hedged wording (maybe, might, probably), ambiguous scope, or subjective terms (modern, simple, quickly, ASAP).
-6. Handle negations carefully (e.g. "no online payments", "do not need a blog"): capture what is excluded accurately rather than marking it as required.
-7. Never invent requirements. For missing details, use status "Missing" and an empty quote "".
+6. Preserve negations and restrictive words (such as "only", "no", and "not") verbatim in meaning inside item summaries (for example, "No online payments", "Customers only send an enquiry", "Do not include a blog") so exclusions are never inverted into positive requirements.
+7. Never invent requirements. Use neutral wording (such as "Pages" and "Content") when the type of product isn't stated; never assume a website unless the request says so. For missing details, use status "Missing" and an empty quote "".
 8. Always populate all 8 keys in decision_checklist (pages, features, content, responsibilities, deadline, budget, hosting, definition_of_done).
 9. Only report tensions when two statements in the request appear to conflict or create scope/timeline tension, citing two exact quotes with severity "possible_tension".
-10. Write at most 7 short, actionable client_questions ordered High priority first.`;
+10. Write at most 7 short, actionable client_questions ordered High priority first:
+    - If no deliverable is identified, include a High-priority question first: "What exactly do you want built?"
+    - Ask at most 1 question per Missing or Unclear checklist category (do not repeat the same category).
+    - Always include a question for definition_of_done when it is Missing, and rank budget, missing deadline, and missing pages at least Medium priority.
+    - Rank hosting questions above vague team-split (responsibilities) questions, and make sure each Missing checklist category gets a question when the 7-question cap allows.
+    - Never assume hedged or unclear items (such as "maybe show our menu") are in scope: ask "Do you want X?" rather than "Besides X, ...".
+    - Do not inject example phrases from unrelated domains (such as payments, bookings, or menus) into questions unless those terms appear in <client_request>.`;
 
 export function buildAnalysisUserPrompt(clientRequestText: string): string {
   const safeBody = clientRequestText.replaceAll(

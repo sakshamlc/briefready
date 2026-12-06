@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { ANALYSIS_SYSTEM_INSTRUCTION } from "@/lib/prompt";
 import { applyDeterministicRules } from "@/lib/rules";
 import { Analysis, CHECKLIST_KEYS } from "@/lib/schema";
 
@@ -265,6 +266,284 @@ describe("applyDeterministicRules", () => {
     expect(nonRequest.items).toHaveLength(0);
     for (const key of CHECKLIST_KEYS) {
       expect(nonRequest.decision_checklist[key]).toBe("Missing");
+    }
+  });
+
+  it("caps each Missing/Unclear checklist category to at most 1 question and fills open decisions up to 7", () => {
+    const source =
+      "Hi, we need a modern website for our bakery quickly. Keep it simple, maybe show our menu and let people order cakes. Need it ASAP before the festival.";
+    const raw = makeBaseAnalysis({
+      items: [
+        {
+          id: "item-1",
+          category: "deliverable",
+          summary: "Bakery website",
+          status: "Confirmed",
+          quote: "website for our bakery",
+          quote_verified: true,
+          reason: "Stated.",
+        },
+        {
+          id: "item-2",
+          category: "features",
+          summary: "Show menu",
+          status: "Confirmed",
+          quote: "maybe show our menu",
+          quote_verified: true,
+          reason: "Hedged.",
+        },
+      ],
+      client_questions: [
+        {
+          priority: "High",
+          category: "features",
+          question: "Do you want to show your menu?",
+        },
+        {
+          priority: "High",
+          category: "features",
+          question: "Should cake orders support online payment or enquiry?",
+        },
+        {
+          priority: "Medium",
+          category: "features",
+          question: "Do you need user accounts?",
+        },
+        {
+          priority: "High",
+          category: "deadline",
+          question: "Which festival and what exact launch date?",
+        },
+        {
+          priority: "Low",
+          category: "deadline",
+          question: "Is there a soft launch date?",
+        },
+      ],
+    });
+
+    const result = applyDeterministicRules(source, raw);
+
+    expect(result.client_questions).toHaveLength(7);
+
+    const categoryCounts = new Map<string, number>();
+    for (const q of result.client_questions) {
+      categoryCounts.set(q.category, (categoryCounts.get(q.category) ?? 0) + 1);
+    }
+    for (const count of categoryCounts.values()) {
+      expect(count).toBe(1);
+    }
+
+    expect(categoryCounts.has("definition_of_done")).toBe(true);
+    expect(categoryCounts.has("budget")).toBe(true);
+    expect(categoryCounts.has("pages")).toBe(true);
+  });
+
+  it("always includes definition_of_done when Missing and ranks budget at least Medium", () => {
+    const source = "Need a website for my gym. Something nice, soon.";
+    const raw = makeBaseAnalysis({
+      client_questions: [
+        { priority: "Low", category: "budget", question: "What is your budget?" },
+        { priority: "High", category: "pages", question: "Which pages?" },
+        { priority: "High", category: "features", question: "Which features?" },
+        { priority: "High", category: "deadline", question: "Exact date?" },
+        { priority: "Medium", category: "content", question: "Who sends copy?" },
+        {
+          priority: "Low",
+          category: "hosting",
+          question: "Where to host?",
+        },
+        {
+          priority: "High",
+          category: "deliverable",
+          question: "Web or mobile app?",
+        },
+      ],
+    });
+
+    const result = applyDeterministicRules(source, raw);
+
+    expect(result.client_questions).toHaveLength(7);
+    expect(
+      result.client_questions.some((q) => q.category === "definition_of_done")
+    ).toBe(true);
+
+    const budgetQuestion = result.client_questions.find(
+      (q) => q.category === "budget"
+    );
+    expect(budgetQuestion).toBeDefined();
+    expect(budgetQuestion!.priority).toBe("Medium");
+
+    const rank = { High: 0, Medium: 1, Low: 2 };
+    for (let i = 1; i < result.client_questions.length; i++) {
+      expect(
+        rank[result.client_questions[i]!.priority]
+      ).toBeGreaterThanOrEqual(
+        rank[result.client_questions[i - 1]!.priority]
+      );
+    }
+  });
+
+  it("rewrites assumptive 'Besides X, ...' questions on hedged items to 'Do you want X...'", () => {
+    const source =
+      "Need a bakery website. Keep it simple, maybe show our menu.";
+    const raw = makeBaseAnalysis({
+      items: [
+        {
+          id: "item-menu",
+          category: "features",
+          summary: "Show menu",
+          status: "Confirmed",
+          quote: "maybe show our menu",
+          quote_verified: true,
+          reason: "Hedged.",
+        },
+      ],
+      client_questions: [
+        {
+          priority: "High",
+          category: "pages",
+          question: "Besides showing our menu, what other pages do you need?",
+        },
+      ],
+    });
+
+    const result = applyDeterministicRules(source, raw);
+    const pagesQuestion = result.client_questions.find(
+      (q) => q.category === "pages"
+    )!;
+
+    expect(pagesQuestion.question).not.toMatch(/^Besides\b/i);
+    expect(pagesQuestion.question).toMatch(/^Do you want to show our menu/i);
+  });
+
+  it("prepends 'What exactly do you want built?' (High) when no deliverable is identified and ranks missing deadline/pages at least Medium", () => {
+    const source = "No online payments. Customers should only send an enquiry.";
+    const raw = makeBaseAnalysis({
+      items: [
+        {
+          id: "item-no-pay",
+          category: "constraint",
+          summary: "No online payments",
+          status: "Confirmed",
+          quote: "No online payments",
+          quote_verified: true,
+          reason: "Explicitly excluded.",
+        },
+        {
+          id: "item-only-enquiry",
+          category: "features",
+          summary: "Customers only send an enquiry",
+          status: "Confirmed",
+          quote: "Customers should only send an enquiry",
+          quote_verified: true,
+          reason: "Explicitly restricted.",
+        },
+      ],
+      client_questions: [
+        {
+          priority: "Low",
+          category: "deadline",
+          question: "When do you need this live?",
+        },
+        {
+          priority: "Low",
+          category: "pages",
+          question: "Which Pages or screens are needed?",
+        },
+      ],
+    });
+
+    const result = applyDeterministicRules(source, raw);
+
+    expect(result.client_questions[0]).toEqual({
+      priority: "High",
+      category: "deliverable",
+      question: "What exactly do you want built?",
+    });
+
+    const deadlineQ = result.client_questions.find(
+      (q) => q.category === "deadline"
+    );
+    const pagesQ = result.client_questions.find((q) => q.category === "pages");
+    expect(deadlineQ?.priority).toBe("Medium");
+    expect(pagesQ?.priority).toBe("Medium");
+
+    // Restrictive item summaries remain intact
+    expect(result.items[0]!.summary).toBe("No online payments");
+    expect(result.items[1]!.summary).toBe("Customers only send an enquiry");
+  });
+
+  it("prompts AI to use neutral wording and preserve restrictive words like only, no, and not", () => {
+    expect(ANALYSIS_SYSTEM_INSTRUCTION).toContain('"only"');
+    expect(ANALYSIS_SYSTEM_INSTRUCTION).toContain('"no"');
+    expect(ANALYSIS_SYSTEM_INSTRUCTION).toContain('"not"');
+    expect(ANALYSIS_SYSTEM_INSTRUCTION).toContain('"Pages"');
+    expect(ANALYSIS_SYSTEM_INSTRUCTION).toContain('"Content"');
+    expect(ANALYSIS_SYSTEM_INSTRUCTION).toContain(
+      "What exactly do you want built?"
+    );
+  });
+
+  it("covers Missing checklist categories without unrelated sample examples and ranks hosting above team-split", () => {
+    const source = "We do not need a blog. Just a gallery and a contact page.";
+    const raw = makeBaseAnalysis({
+      items: [
+        {
+          id: "item-pages",
+          category: "pages",
+          summary: "Gallery and contact page",
+          status: "Confirmed",
+          quote: "gallery and a contact page",
+          quote_verified: true,
+          reason: "Explicitly listed.",
+        },
+        {
+          id: "item-no-blog",
+          category: "features",
+          summary: "Do not include a blog",
+          status: "Confirmed",
+          quote: "We do not need a blog",
+          quote_verified: true,
+          reason: "Explicitly excluded.",
+        },
+      ],
+      client_questions: [
+        {
+          priority: "Medium",
+          category: "responsibilities",
+          question: "Which tasks will your team handle versus ours?",
+        },
+        {
+          priority: "Medium",
+          category: "hosting",
+          question: "Where should the site be hosted?",
+        },
+      ],
+    });
+
+    const result = applyDeterministicRules(source, raw);
+
+    // Pages & features are Confirmed; the 6 Missing categories should all receive a question (<= 7).
+    const categories = result.client_questions.map((q) => q.category);
+    expect(categories).toContain("deadline");
+    expect(categories).toContain("budget");
+    expect(categories).toContain("definition_of_done");
+    expect(categories).toContain("content");
+    expect(categories).toContain("hosting");
+    expect(categories).toContain("responsibilities");
+
+    // Hosting ranks above vague team-split (responsibilities)
+    expect(categories.indexOf("hosting")).toBeLessThan(
+      categories.indexOf("responsibilities")
+    );
+
+    // No unrelated example phrases from earlier samples
+    for (const q of result.client_questions) {
+      expect(q.question.toLowerCase()).not.toContain("enquiry form");
+      expect(q.question.toLowerCase()).not.toContain("online payments");
+      expect(q.question.toLowerCase()).not.toContain("cake");
+      expect(q.question.toLowerCase()).not.toContain("menu");
     }
   });
 });
