@@ -85,7 +85,7 @@ export const CATEGORY_KEYWORDS: Record<ChecklistKey, RegExp[]> = {
   deadline: [
     /\b(asap|quickly|soon|deadline|launch(?:\s+next\s+(?:week|month))?|next\s+week|next\s+month|before\s+the\s+festival)\b/i,
     /\b\d{1,2}\s+(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:tember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\b/i,
-    /\b(?:by|before)\s+[a-z0-9 ,/-]{3,30}\b/i,
+    /\b(?:by|before)\s+(?:next\s+\w+|this\s+\w+|end\s+of\s+\w+|tomorrow|today|tonight|monday|tuesday|wednesday|thursday|friday|saturday|sunday|jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:tember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?|the\s+festival|\d{1,2}(?:[/-]\d{1,2}(?:[/-]\d{2,4})?)?)\b/i,
   ],
   budget: [
     /\b(budget(?:\s+is\s+\w+)?|rs\.?\s*\d[\d,]*|inr\s*\d[\d,]*|\$\s*\d[\d,]*|pricing|cost)\b/i,
