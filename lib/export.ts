@@ -78,6 +78,15 @@ export function formatBriefAsText(
     }
   }
 
+  if (analysis.tensions.length > 0) {
+    lines.push("", "## Possible Tensions");
+    for (const tension of analysis.tensions) {
+      lines.push(
+        `- [Possible tension] "${tension.quote_a}" vs. "${tension.quote_b}" — ${tension.explanation}`
+      );
+    }
+  }
+
   if (brief.notes.trim()) {
     lines.push("", "## Additional Notes", brief.notes.trim());
   }

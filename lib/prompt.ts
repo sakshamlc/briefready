@@ -20,10 +20,12 @@ Extraction rules:
 8. Always populate all 8 keys in decision_checklist (pages, features, content, responsibilities, deadline, budget, hosting, definition_of_done).
 9. Only report tensions when two statements in the request appear to conflict or create scope/timeline tension, citing two exact quotes with severity "possible_tension".
 10. Write at most 7 short, actionable client_questions ordered High priority first:
-    - If no deliverable is identified, include a High-priority question first: "What exactly do you want built?"
+    - If no clear deliverable type (website, app, logo, etc.) is stated, include a High-priority question first: "What exactly do you want built?" and never assume a product type in any question.
     - Ask at most 1 question per Missing or Unclear checklist category (do not repeat the same category).
     - Always include a question for definition_of_done when it is Missing, and rank budget, missing deadline, and missing pages at least Medium priority.
     - Rank hosting questions above vague team-split (responsibilities) questions, and make sure each Missing checklist category gets a question when the 7-question cap allows.
+    - For every possible_tension, include a High-priority question that directly resolves it (for example, "Which of these features are essential for version 1?" or "Enquiry form or online payments?").
+    - Phrase every question from the client's perspective (for example, "your menu" rather than "our menu").
     - Never assume hedged or unclear items (such as "maybe show our menu") are in scope: ask "Do you want X?" rather than "Besides X, ...".
     - Do not inject example phrases from unrelated domains (such as payments, bookings, or menus) into questions unless those terms appear in <client_request>.`;
 
@@ -115,7 +117,7 @@ export const ANALYSIS_RESPONSE_SCHEMA: Schema = {
           severity: {
             type: Type.STRING,
             format: "enum",
-            enum: ["possible_tension", "hard_contradiction"],
+            enum: ["possible_tension"],
           },
           quote_a: { type: Type.STRING },
           quote_b: { type: Type.STRING },

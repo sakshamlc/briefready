@@ -19,6 +19,7 @@ import {
 import { HighlightedSourcePane } from "@/components/HighlightedSourcePane";
 import { ReviewItemsList } from "@/components/ReviewItemsList";
 import { StatusBadge } from "@/components/StatusBadge";
+import { TensionsPanel } from "@/components/TensionsPanel";
 import {
   buildInitialEditableBrief,
   formatBriefAsText,
@@ -585,6 +586,14 @@ export default function HomePage() {
                     >
                       Items
                     </a>
+                    {analysis.tensions.length > 0 && (
+                      <a
+                        href="#section-tensions"
+                        className="underline decoration-slate-300 underline-offset-2 hover:text-slate-900"
+                      >
+                        Tensions ({analysis.tensions.length})
+                      </a>
+                    )}
                     <a
                       href="#section-brief"
                       className="underline decoration-slate-300 underline-offset-2 hover:text-slate-900"
@@ -662,6 +671,9 @@ export default function HomePage() {
                     onUpdateItem={updateItem}
                   />
                 </div>
+
+                {/* Possible Tensions */}
+                <TensionsPanel tensions={analysis.tensions} />
 
                 {/* Vague Terms */}
                 {analysis.vague_terms.length > 0 && (

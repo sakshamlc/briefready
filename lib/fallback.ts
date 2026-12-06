@@ -1,4 +1,8 @@
 import {
+  buildTensionResolutionQuestion,
+  detectPossibleTensions,
+} from "./tensions";
+import {
   Analysis,
   AnalysisItem,
   AnalysisSchema,
@@ -99,7 +103,7 @@ export const CATEGORY_KEYWORDS: Record<ChecklistKey, RegExp[]> = {
 };
 
 export const DELIVERABLE_PATTERN =
-  /\b(?:website|site|web\s+app|mobile\s+app|app|landing\s+page|logo|social\s+posts?)\b/i;
+  /\b(?:website|web\s*site|site|web\s*app|mobile\s*app|app|application|landing\s+page|page|pages|blog|logo|social\s+posts?|portal|dashboard|platform|store|shop|e-?commerce|software|system)\b/i;
 
 const REQUEST_INTENT_PATTERN =
   /\b(need|want|build|make|create|develop|design|redesign|website|site|app|landing\s+page|logo|hosting|budget|deadline|launch|enquiry|payments?|signup|gallery|blog|menu|order|chat|bookings?|members?\s+area)\b/i;
@@ -229,7 +233,9 @@ export function runFallbackAnalysis(rawText: string): Analysis {
   const items: AnalysisItem[] = [];
   const checklist: DecisionChecklist = { ...emptyChecklist };
 
-  const deliverableQuote = findFirstMatch(text, [DELIVERABLE_PATTERN]);
+  const deliverableQuote = findFirstMatch(text, [
+    /\b(?:website|site|web\s+app|mobile\s+app|app|landing\s+page|logo|social\s+posts?|portal|dashboard|platform|store|shop)\b/i,
+  ]);
   if (deliverableQuote) {
     items.push({
       id: "fallback-deliverable",
@@ -264,9 +270,10 @@ export function runFallbackAnalysis(rawText: string): Analysis {
 
   const vagueTerms = scanVagueTerms(text);
 
+  const tensions = detectPossibleTensions(text);
   const openQuestions: ClientQuestion[] = [];
 
-  if (!deliverableQuote) {
+  if (!DELIVERABLE_PATTERN.test(text)) {
     openQuestions.push({
       priority: "High",
       category: "deliverable",
@@ -274,13 +281,23 @@ export function runFallbackAnalysis(rawText: string): Analysis {
     });
   }
 
+  const tensionQuestionsByCategory = new Map<string, ClientQuestion>();
+  for (const tension of tensions) {
+    const tq = buildTensionResolutionQuestion(tension);
+    if (!tensionQuestionsByCategory.has(tq.category)) {
+      tensionQuestionsByCategory.set(tq.category, tq);
+    }
+  }
+
   for (const key of CHECKLIST_KEYS) {
     if (checklist[key] !== "Confirmed") {
-      openQuestions.push({
-        priority: QUESTION_TEMPLATES[key].priority,
-        category: key,
-        question: QUESTION_TEMPLATES[key].question,
-      });
+      openQuestions.push(
+        tensionQuestionsByCategory.get(key) ?? {
+          priority: QUESTION_TEMPLATES[key].priority,
+          category: key,
+          question: QUESTION_TEMPLATES[key].question,
+        }
+      );
     }
   }
 
@@ -304,7 +321,7 @@ export function runFallbackAnalysis(rawText: string): Analysis {
     items,
     decision_checklist: checklist,
     vague_terms: vagueTerms,
-    tensions: [],
+    tensions,
     client_questions: sortedQuestions,
   });
 }

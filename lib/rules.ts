@@ -5,6 +5,10 @@ import {
   scanVagueTerms,
 } from "./fallback";
 import {
+  buildTensionResolutionQuestion,
+  detectPossibleTensions,
+} from "./tensions";
+import {
   Analysis,
   AnalysisItem,
   AnalysisSchema,
@@ -169,18 +173,60 @@ export function filterVerifiedTensions(
   tensions: Tension[]
 ): Tension[] {
   const kept: Tension[] = [];
-  for (const tension of tensions) {
-    const matchA = verifyQuote(sourceText, tension.quote_a);
-    const matchB = verifyQuote(sourceText, tension.quote_b);
+  const seenPairs = new Set<string>();
+
+  const tryAdd = (candidate: Tension) => {
+    const matchA = verifyQuote(sourceText, candidate.quote_a);
+    const matchB = verifyQuote(sourceText, candidate.quote_b);
     if (!matchA.verified || !matchB.verified) {
-      continue;
+      return;
     }
+    if (matchA.start === matchB.start && matchA.end === matchB.end) {
+      return;
+    }
+
+    const pairKey = [
+      matchA.matchedText.toLowerCase(),
+      matchB.matchedText.toLowerCase(),
+    ]
+      .sort()
+      .join("|||");
+    if (seenPairs.has(pairKey)) {
+      return;
+    }
+
+    seenPairs.add(pairKey);
     kept.push({
-      ...tension,
+      severity: "possible_tension",
       quote_a: matchA.matchedText,
       quote_b: matchB.matchedText,
+      explanation: candidate.explanation,
     });
+  };
+
+  for (const tension of tensions) {
+    tryAdd(tension);
   }
+
+  // Supplement with deterministic tension checks when not already covered by AI quotes.
+  for (const heuristic of detectPossibleTensions(sourceText)) {
+    const normA = heuristic.quote_a.toLowerCase();
+    const normB = heuristic.quote_b.toLowerCase();
+    const alreadyCovered = kept.some((existing) => {
+      const exA = existing.quote_a.toLowerCase();
+      const exB = existing.quote_b.toLowerCase();
+      return (
+        ((exA.includes(normA) || normA.includes(exA)) &&
+          (exB.includes(normB) || normB.includes(exB))) ||
+        ((exA.includes(normB) || normB.includes(exA)) &&
+          (exB.includes(normA) || normA.includes(exB)))
+      );
+    });
+    if (!alreadyCovered) {
+      tryAdd(heuristic);
+    }
+  }
+
   return kept;
 }
 
@@ -225,28 +271,74 @@ function isChecklistKey(
   return (CHECKLIST_KEYS as readonly string[]).includes(category);
 }
 
+export function normalizeClientPerspective(question: string): string {
+  return question.replace(/\bOur\b/g, "Your").replace(/\bour\b/g, "your");
+}
+
 export function sanitizeAssumptiveQuestion(
   question: string,
   hasUnclearScope: boolean
 ): string {
   const trimmed = question.trim();
-  if (!hasUnclearScope) return trimmed;
+  if (!hasUnclearScope) return normalizeClientPerspective(trimmed);
 
   const match =
     /^(?:besides|apart\s+from|aside\s+from|in\s+addition\s+to|other\s+than)\s+([^,?]+?)(?:\s*,|\s+and)\s*(.+)$/i.exec(
       trimmed
     );
   if (!match) {
-    return trimmed;
+    return normalizeClientPerspective(trimmed);
   }
 
   const subject = normalizeQuestionSubject(match[1] ?? "");
   const rest = lowercaseLeadingWord((match[2] ?? "").trim());
-  if (!subject) return trimmed;
-  if (!rest) return `Do you want ${subject}?`;
+  if (!subject) return normalizeClientPerspective(trimmed);
+  if (!rest) return normalizeClientPerspective(`Do you want ${subject}?`);
 
   const withPunctuation = /[?!.]$/.test(rest) ? rest : `${rest}?`;
-  return `Do you want ${subject}, and ${withPunctuation}`;
+  return normalizeClientPerspective(
+    `Do you want ${subject}, and ${withPunctuation}`
+  );
+}
+
+function questionAddressesTension(
+  question: ClientQuestion,
+  tension: Tension
+): boolean {
+  const qLower = question.question.toLowerCase();
+  const combined = `${tension.quote_a} ${tension.quote_b}`.toLowerCase();
+
+  if (/\b(?:order|orders|ordering)\b/.test(combined)) {
+    return (
+      /\benquiry|inquiry\b/i.test(qLower) && /\bpayment/i.test(qLower)
+    );
+  }
+
+  if (
+    /\b(?:keep\s+it\s+(?:very\s+)?simple|simple|basic|minimal)\b/.test(
+      combined
+    ) &&
+    /\b(?:chat|bookings?|payments?|members?\s+area|e-?commerce|checkout)\b/.test(
+      combined
+    )
+  ) {
+    return /\b(?:essential|version\s*1|v1|prioritise|prioritize)\b/i.test(
+      qLower
+    );
+  }
+
+  if (
+    /\b(?:launch|week|tomorrow|asap|quickly|deadline)\b/.test(combined) &&
+    /\b(?:content|photos|month|later)\b/.test(combined)
+  ) {
+    return /\b(?:placeholder|move|delay)\b/i.test(qLower) && /\bcontent\b/i.test(qLower);
+  }
+
+  const quoteWords = combined
+    .split(/\W+/)
+    .filter((w) => w.length >= 4);
+  const matchedWords = quoteWords.filter((word) => qLower.includes(word));
+  return matchedWords.length >= 2;
 }
 
 function compareQuestions(
@@ -272,7 +364,8 @@ export function prioritizeAndCapQuestions(
   questions: ClientQuestion[],
   checklist?: DecisionChecklist,
   items: AnalysisItem[] = [],
-  sourceText = ""
+  sourceText = "",
+  tensions: Tension[] = []
 ): ClientQuestion[] {
   const hasUnclearScope =
     items.some((item) => item.status === "Unclear") ||
@@ -324,12 +417,14 @@ export function prioritizeAndCapQuestions(
   }
 
   const hasDeliverableIdentified =
-    items.some(
-      (item) =>
-        (item.category === "deliverable" &&
-          (item.status === "Confirmed" || item.status === "Unclear")) ||
-        (item.category === "pages" && item.status === "Confirmed")
-    ) || (sourceText.length > 0 && DELIVERABLE_PATTERN.test(sourceText));
+    sourceText.length > 0
+      ? DELIVERABLE_PATTERN.test(sourceText)
+      : items.some(
+          (item) =>
+            (item.category === "deliverable" &&
+              (item.status === "Confirmed" || item.status === "Unclear")) ||
+            (item.category === "pages" && item.status === "Confirmed")
+        );
 
   if (!hasDeliverableIdentified && checklist && !seenCategories.has("deliverable")) {
     deduped.unshift({
@@ -338,6 +433,44 @@ export function prioritizeAndCapQuestions(
       question: "What exactly do you want built?",
     });
     seenCategories.add("deliverable");
+  }
+
+  if (tensions.length > 0) {
+    const resolvedIndices = new Set<number>();
+    for (const tension of tensions) {
+      const rawResolved = buildTensionResolutionQuestion(tension);
+      const resolvedQ: ClientQuestion = {
+        ...rawResolved,
+        question: normalizeClientPerspective(rawResolved.question),
+      };
+
+      const alreadyIdx = deduped.findIndex(
+        (existing) =>
+          existing.priority === "High" &&
+          questionAddressesTension(existing, tension)
+      );
+      if (alreadyIdx !== -1) {
+        resolvedIndices.add(alreadyIdx);
+        continue;
+      }
+
+      const existingIdx = deduped.findIndex(
+        (existing, idx) =>
+          existing.category === resolvedQ.category && !resolvedIndices.has(idx)
+      );
+      if (existingIdx !== -1) {
+        deduped[existingIdx] = resolvedQ;
+        resolvedIndices.add(existingIdx);
+      } else {
+        deduped.unshift(resolvedQ);
+        // Shift indices after unshift
+        const shifted = new Set<number>([0]);
+        for (const i of resolvedIndices) shifted.add(i + 1);
+        resolvedIndices.clear();
+        for (const i of shifted) resolvedIndices.add(i);
+        seenCategories.add(resolvedQ.category);
+      }
+    }
   }
 
   if (checklist) {
@@ -439,7 +572,8 @@ export function applyDeterministicRules(
     parsed.client_questions,
     decision_checklist,
     items,
-    sourceText
+    sourceText,
+    tensions
   );
 
   return AnalysisSchema.parse({

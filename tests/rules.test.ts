@@ -414,7 +414,8 @@ describe("applyDeterministicRules", () => {
     )!;
 
     expect(pagesQuestion.question).not.toMatch(/^Besides\b/i);
-    expect(pagesQuestion.question).toMatch(/^Do you want to show our menu/i);
+    expect(pagesQuestion.question).toMatch(/^Do you want to show your menu/i);
+    expect(pagesQuestion.question.toLowerCase()).not.toContain("our menu");
   });
 
   it("prepends 'What exactly do you want built?' (High) when no deliverable is identified and ranks missing deadline/pages at least Medium", () => {
@@ -545,5 +546,120 @@ describe("applyDeterministicRules", () => {
       expect(q.question.toLowerCase()).not.toContain("cake");
       expect(q.question.toLowerCase()).not.toContain("menu");
     }
+  });
+
+  it("includes a High-priority tension-resolving question and uses client perspective ('your', not 'our') within 7 questions", () => {
+    const source =
+      "Hi, we need a bakery website. Keep it simple, maybe show our menu and let people order cakes.";
+    const raw = makeBaseAnalysis({
+      items: [
+        {
+          id: "i1",
+          category: "deliverable",
+          summary: "Bakery website",
+          status: "Confirmed",
+          quote: "bakery website",
+          quote_verified: true,
+          reason: "Stated.",
+        },
+        {
+          id: "i2",
+          category: "features",
+          summary: "Show menu",
+          status: "Unclear",
+          quote: "maybe show our menu",
+          quote_verified: true,
+          reason: "Hedged.",
+        },
+      ],
+      tensions: [
+        {
+          severity: "possible_tension",
+          quote_a: "Keep it simple",
+          quote_b: "let people order cakes",
+          explanation: "Simple build vs ordering complexity.",
+        },
+      ],
+      client_questions: [
+        {
+          priority: "Medium",
+          category: "pages",
+          question: "Should our menu be its own page?",
+        },
+      ],
+    });
+
+    const result = applyDeterministicRules(source, raw);
+
+    expect(result.client_questions.length).toBeLessThanOrEqual(7);
+
+    const tensionQuestion = result.client_questions.find(
+      (q) =>
+        q.priority === "High" &&
+        /enquiry form|online payments/i.test(q.question)
+    );
+    expect(tensionQuestion).toBeDefined();
+
+    const pagesQuestion = result.client_questions.find(
+      (q) => q.category === "pages"
+    );
+    expect(pagesQuestion?.question).toContain("your menu");
+    expect(pagesQuestion?.question.toLowerCase()).not.toContain("our menu");
+  });
+
+  it("asks 'What exactly do you want built?' when no deliverable type is stated and adds High-priority resolving questions for every tension within cap 7", () => {
+    const source =
+      "Keep it very simple but add chat, bookings, payments and a members area. Needs to launch next week, but we will send the content next month.";
+    const raw = makeBaseAnalysis({
+      items: [
+        {
+          id: "i1",
+          category: "deliverable",
+          summary: "Web application",
+          status: "Unclear",
+          quote: "Keep it very simple",
+          quote_verified: true,
+          reason: "AI guessed product type even though none was stated.",
+        },
+      ],
+      client_questions: [
+        {
+          priority: "Medium",
+          category: "features",
+          question: "Which features do you need?",
+        },
+      ],
+    });
+
+    const result = applyDeterministicRules(source, raw);
+
+    expect(result.tensions.length).toBeGreaterThanOrEqual(2);
+    expect(result.client_questions.length).toBeLessThanOrEqual(7);
+
+    // No deliverable type stated -> asks "What exactly do you want built?" first
+    expect(result.client_questions[0]).toEqual({
+      priority: "High",
+      category: "deliverable",
+      question: "What exactly do you want built?",
+    });
+
+    // Both tensions receive High-priority resolving questions (client perspective)
+    expect(
+      result.client_questions.some(
+        (q) =>
+          q.priority === "High" &&
+          /essential for version 1/i.test(q.question) &&
+          !/ordering/i.test(q.question)
+      )
+    ).toBe(true);
+
+    expect(
+      result.client_questions.some(
+        (q) =>
+          q.priority === "High" &&
+          /your content arrives later/i.test(q.question) &&
+          /placeholder content/i.test(q.question)
+      )
+    ).toBe(true);
   });
 });
