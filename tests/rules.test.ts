@@ -662,4 +662,32 @@ describe("applyDeterministicRules", () => {
       )
     ).toBe(true);
   });
+
+  it("guides the prompt to accept launch/deadline/delivery/content messages as valid requests while rejecting greetings", () => {
+    expect(ANALYSIS_SYSTEM_INSTRUCTION).toMatch(/launch/i);
+    expect(ANALYSIS_SYSTEM_INSTRUCTION).toMatch(/deadline/i);
+    expect(ANALYSIS_SYSTEM_INSTRUCTION).toMatch(/delivery/i);
+    expect(ANALYSIS_SYSTEM_INSTRUCTION).toMatch(/content/i);
+    expect(ANALYSIS_SYSTEM_INSTRUCTION).toMatch(/Happy birthday/i);
+
+    const sample9 =
+      "Needs to launch next week, but we will send the content next month.";
+    const sample9Result = applyDeterministicRules(
+      sample9,
+      makeBaseAnalysis({ is_valid_request: true })
+    );
+    expect(sample9Result.is_valid_request).toBe(true);
+    expect(sample9Result.tensions.length).toBeGreaterThanOrEqual(1);
+    expect(sample9Result.client_questions[0]?.question).toBe(
+      "What exactly do you want built?"
+    );
+
+    const greetingResult = applyDeterministicRules(
+      "Happy birthday! Hope you are doing well.",
+      makeBaseAnalysis({ is_valid_request: false })
+    );
+    expect(greetingResult.is_valid_request).toBe(false);
+    expect(greetingResult.tensions).toHaveLength(0);
+    expect(greetingResult.client_questions).toHaveLength(0);
+  });
 });

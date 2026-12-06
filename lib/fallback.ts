@@ -106,7 +106,7 @@ export const DELIVERABLE_PATTERN =
   /\b(?:website|web\s*site|site|web\s*app|mobile\s*app|app|application|landing\s+page|page|pages|blog|logo|social\s+posts?|portal|dashboard|platform|store|shop|e-?commerce|software|system)\b/i;
 
 const REQUEST_INTENT_PATTERN =
-  /\b(need|want|build|make|create|develop|design|redesign|website|site|app|landing\s+page|logo|hosting|budget|deadline|launch|enquiry|payments?|signup|gallery|blog|menu|order|chat|bookings?|members?\s+area)\b/i;
+  /\b(need|needs|want|build|make|create|develop|design|redesign|website|site|app|landing\s+page|logo|hosting|budget|deadline|launch|delivery|deliver|content|enquiry|payments?|signup|gallery|blog|menu|order|chat|bookings?|members?\s+area)\b/i;
 
 const CHECKLIST_TO_ITEM_CATEGORY: Record<ChecklistKey, ItemCategory> = {
   pages: "pages",
