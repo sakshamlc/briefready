@@ -415,7 +415,7 @@ describe("applyDeterministicRules", () => {
 
     expect(pagesQuestion.question).not.toMatch(/^Besides\b/i);
     expect(pagesQuestion.question).toMatch(/^Do you want to show your menu/i);
-    expect(pagesQuestion.question.toLowerCase()).not.toContain("our menu");
+    expect(pagesQuestion.question).not.toMatch(/\bour menu\b/i);
   });
 
   it("prepends 'What exactly do you want built?' (High) when no deliverable is identified and ranks missing deadline/pages at least Medium", () => {
@@ -604,7 +604,7 @@ describe("applyDeterministicRules", () => {
       (q) => q.category === "pages"
     );
     expect(pagesQuestion?.question).toContain("your menu");
-    expect(pagesQuestion?.question.toLowerCase()).not.toContain("our menu");
+    expect(pagesQuestion?.question).not.toMatch(/\bour menu\b/i);
   });
 
   it("asks 'What exactly do you want built?' when no deliverable type is stated and adds High-priority resolving questions for every tension within cap 7", () => {
