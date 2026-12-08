@@ -8,7 +8,6 @@ import {
   CheckCircle2,
   ClipboardCheck,
   Copy,
-  FileText,
   HelpCircle,
   Info,
   Loader2,
@@ -16,6 +15,7 @@ import {
   ShieldAlert,
   Sparkles,
 } from "lucide-react";
+import { EmptyStatePanel } from "@/components/EmptyStatePanel";
 import { HighlightedSourcePane } from "@/components/HighlightedSourcePane";
 import { ReplyPatcher } from "@/components/ReplyPatcher";
 import { ReviewItemsList } from "@/components/ReviewItemsList";
@@ -206,10 +206,21 @@ export default function HomePage() {
     }
   }
 
-  function handleTrySample() {
-    setInputText(DEFAULT_SAMPLE_TEXT);
+  function handleLoadSampleText(sampleText: string) {
+    setInputText(sampleText);
+    setAnalysedText("");
+    setAnalysis(null);
+    setSource(null);
+    setFallbackReason(null);
+    setEditableBrief(null);
+    setEditableQuestions([]);
+    setUndoStack([]);
     setErrorMessage(null);
     setCopiedTarget(null);
+  }
+
+  function handleTrySample() {
+    handleLoadSampleText(DEFAULT_SAMPLE_TEXT);
   }
 
   function handleClearAll() {
@@ -347,20 +358,29 @@ export default function HomePage() {
       )
     : null;
 
+  const checklistChipStyle: Record<ItemStatus, string> = {
+    Confirmed:
+      "border-[var(--confirmed-border)] bg-[var(--confirmed-bg)]/35",
+    Unclear: "border-[var(--unclear-border)] bg-[var(--unclear-bg)]/35",
+    Missing: "border-[var(--missing-border)] bg-[var(--missing-bg)]/35",
+    "Needs manual check":
+      "border-[var(--manual-border)] bg-[var(--manual-bg)]/35",
+  };
+
   return (
     <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8">
-      <header className="flex flex-col gap-3 border-b border-slate-200 pb-5 sm:flex-row sm:items-center sm:justify-between">
+      <header className="flex flex-col gap-4 border-b border-[var(--border-subtle)] pb-6 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <div className="flex items-center gap-2">
             <ClipboardCheck
-              className="h-6 w-6 text-slate-900"
+              className="h-6 w-6 text-[var(--accent)]"
               aria-hidden="true"
             />
-            <h1 className="text-2xl font-semibold tracking-tight text-slate-900">
+            <h1 className="text-2xl font-semibold tracking-tight text-[var(--text-primary)]">
               BriefReady
             </h1>
           </div>
-          <p className="mt-1 text-sm text-slate-600">
+          <p className="mt-2 text-sm text-[var(--text-muted)]">
             Turn one vague client message into verified scope, an 8-point
             checklist, and prioritised client questions.
           </p>
@@ -371,18 +391,18 @@ export default function HomePage() {
             type="button"
             onClick={handleTrySample}
             disabled={loading}
-            className="inline-flex items-center gap-1.5 rounded-md border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-slate-500 disabled:opacity-50"
+            className="inline-flex items-center gap-2 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-2 text-sm font-medium text-[var(--text-primary)] hover:bg-[var(--bg-page)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] disabled:opacity-50"
           >
-            <Sparkles className="h-4 w-4" aria-hidden="true" />
+            <Sparkles className="h-4 w-4 text-[var(--accent)]" aria-hidden="true" />
             <span>Try sample</span>
           </button>
           <button
             type="button"
             onClick={handleClearAll}
             disabled={loading}
-            className="inline-flex items-center gap-1.5 rounded-md border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-slate-500 disabled:opacity-50"
+            className="inline-flex items-center gap-2 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-2 text-sm font-medium text-[var(--text-primary)] hover:bg-[var(--bg-page)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] disabled:opacity-50"
           >
-            <RotateCcw className="h-4 w-4" aria-hidden="true" />
+            <RotateCcw className="h-4 w-4 text-[var(--text-muted)]" aria-hidden="true" />
             <span>Clear all</span>
           </button>
         </div>
@@ -392,23 +412,23 @@ export default function HomePage() {
         {/* Left Pane: Original Request & Verified Highlights */}
         <section
           aria-labelledby="request-heading"
-          className="flex flex-col gap-4 rounded-lg border border-slate-200 bg-white p-5 shadow-xs lg:sticky lg:top-6"
+          className="flex flex-col gap-4 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-6 shadow-xs lg:sticky lg:top-6"
         >
-          <div className="flex items-center justify-between">
+          <div className="flex items-center justify-between gap-2">
             <h2
               id="request-heading"
-              className="text-base font-semibold text-slate-900"
+              className="text-base font-semibold text-[var(--text-primary)]"
             >
               Original Client Request
             </h2>
-            <span className="text-xs font-medium text-slate-500">
+            <span className="text-xs font-medium text-[var(--text-muted)]">
               {trimmedLength} / {MAX_INPUT_LENGTH} chars
             </span>
           </div>
 
           <div
             role="note"
-            className="flex items-start gap-2 rounded-md border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900"
+            className="flex items-start gap-2 rounded-lg border border-[var(--manual-border)] bg-[var(--manual-bg)] p-3 text-xs text-[var(--manual-text)]"
           >
             <ShieldAlert
               className="mt-0.5 h-4 w-4 shrink-0"
@@ -426,28 +446,30 @@ export default function HomePage() {
               e.preventDefault();
               void handleAnalyse();
             }}
-            className="flex flex-col gap-3"
+            className="flex flex-col gap-4"
           >
-            <label
-              htmlFor="client-request-input"
-              className="text-sm font-medium text-slate-700"
-            >
-              Paste the client&apos;s message ({MIN_INPUT_LENGTH}–
-              {MAX_INPUT_LENGTH} characters)
-            </label>
-            <textarea
-              id="client-request-input"
-              rows={7}
-              value={inputText}
-              onChange={(e) => handleInputChange(e.target.value)}
-              placeholder="Paste a WhatsApp, email, or chat message from a client..."
-              className="w-full rounded-md border border-slate-300 bg-white p-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-slate-600 focus:outline-none focus:ring-2 focus:ring-slate-500"
-            />
+            <div className="space-y-2">
+              <label
+                htmlFor="client-request-input"
+                className="block text-sm font-medium text-[var(--text-primary)]"
+              >
+                Paste the client&apos;s message ({MIN_INPUT_LENGTH}–
+                {MAX_INPUT_LENGTH} characters)
+              </label>
+              <textarea
+                id="client-request-input"
+                rows={7}
+                value={inputText}
+                onChange={(e) => handleInputChange(e.target.value)}
+                placeholder="Paste a WhatsApp, email, or chat message from a client..."
+                className="w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent)] focus:outline-none focus:ring-2 focus:ring-[var(--accent)]"
+              />
+            </div>
 
             {errorMessage && (
               <div
                 role="alert"
-                className="flex items-start gap-2 rounded-md border border-rose-200 bg-rose-50 p-3 text-sm text-rose-900"
+                className="flex items-start gap-2 rounded-lg border border-[var(--missing-border)] bg-[var(--missing-bg)] p-3 text-sm text-[var(--missing-text)]"
               >
                 <AlertCircle
                   className="mt-0.5 h-4 w-4 shrink-0"
@@ -460,7 +482,7 @@ export default function HomePage() {
             <button
               type="submit"
               disabled={loading}
-              className="inline-flex items-center justify-center gap-2 rounded-md bg-slate-900 px-4 py-2.5 text-sm font-medium text-white hover:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-slate-500 focus:ring-offset-2 disabled:opacity-60"
+              className="inline-flex items-center justify-center gap-2 rounded-lg bg-[var(--accent)] px-4 py-2.5 text-sm font-medium text-white hover:bg-[var(--accent-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] focus-visible:ring-offset-2 disabled:opacity-60"
             >
               {loading ? (
                 <>
@@ -489,12 +511,12 @@ export default function HomePage() {
         {/* Right Pane: Structured Review, Editable Brief & Questions */}
         <section
           aria-labelledby="review-heading"
-          className="flex flex-col gap-5 rounded-lg border border-slate-200 bg-white p-5 shadow-xs"
+          className="flex flex-col gap-6 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-6 shadow-xs"
         >
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-4">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-subtle)] pb-4">
             <h2
               id="review-heading"
-              className="text-base font-semibold text-slate-900"
+              className="text-base font-semibold text-[var(--text-primary)]"
             >
               Structured Review &amp; Editable Brief
             </h2>
@@ -504,12 +526,12 @@ export default function HomePage() {
                 <button
                   type="button"
                   onClick={() => void handleCopy("brief")}
-                  className="inline-flex items-center gap-1.5 rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-800 hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-slate-500"
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-1.5 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-page)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]"
                 >
                   {copiedTarget === "brief" ? (
                     <>
                       <Check
-                        className="h-3.5 w-3.5 text-emerald-700"
+                        className="h-3.5 w-3.5 text-[var(--confirmed-text)]"
                         aria-hidden="true"
                       />
                       <span>Copied brief</span>
@@ -524,7 +546,7 @@ export default function HomePage() {
                 <button
                   type="button"
                   onClick={() => void handleCopy("questions")}
-                  className="inline-flex items-center gap-1.5 rounded-md bg-slate-900 px-3 py-1.5 text-xs font-medium text-white hover:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-slate-500"
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--accent)] px-3 py-1.5 text-xs font-medium text-white hover:bg-[var(--accent-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]"
                 >
                   {copiedTarget === "questions" ? (
                     <>
@@ -545,7 +567,7 @@ export default function HomePage() {
           {source === "fallback" && analysis && (
             <div
               role="status"
-              className="flex items-start gap-2 rounded-md border border-amber-300 bg-amber-50 p-3 text-xs text-amber-950"
+              className="flex items-start gap-2 rounded-lg border border-[var(--manual-border)] bg-[var(--manual-bg)] p-3 text-xs text-[var(--manual-text)]"
             >
               <Info className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
               <div>
@@ -561,8 +583,11 @@ export default function HomePage() {
           )}
 
           {loading && (
-            <div className="flex flex-col items-center justify-center gap-2 rounded-md border border-dashed border-slate-200 py-14 text-sm text-slate-600">
-              <Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" />
+            <div className="flex flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-[var(--border-subtle)] bg-[var(--bg-page)] py-14 text-sm text-[var(--text-muted)]">
+              <Loader2
+                className="h-5 w-5 animate-spin text-[var(--accent)]"
+                aria-hidden="true"
+              />
               <span>
                 Verifying quotes and checking 8 mandatory scope decisions...
               </span>
@@ -572,15 +597,11 @@ export default function HomePage() {
           {!loading &&
             (!analysis ||
               (inputText.trim().length === 0 && !analysis.is_valid_request)) && (
-            <div className="flex flex-col items-center justify-center gap-2 rounded-md border border-dashed border-slate-200 py-14 text-center text-sm text-slate-600">
-              <FileText className="h-6 w-6 text-slate-400" aria-hidden="true" />
-              <p className="max-w-sm">
-                Paste a client message on the left or click{" "}
-                <strong>Try sample</strong>, then click{" "}
-                <strong>Analyse Request</strong>.
-              </p>
-            </div>
-          )}
+              <EmptyStatePanel
+                onSelectSample={handleLoadSampleText}
+                disabled={loading}
+              />
+            )}
 
           {shouldShowNonRequestMessage({
             loading,
@@ -590,12 +611,12 @@ export default function HomePage() {
           }) && (
             <div
               role="status"
-              className="rounded-md border border-slate-300 bg-slate-50 p-4 text-sm text-slate-800"
+              className="rounded-lg border border-[var(--missing-border)] bg-[var(--missing-bg)] p-4 text-sm text-[var(--missing-text)]"
             >
-              <p className="font-medium text-slate-900">
+              <p className="font-semibold">
                 This does not look like a project request.
               </p>
-              <p className="mt-1 text-slate-600">
+              <p className="mt-1">
                 Please paste a message describing something to build, design, or
                 deliver (for example, a website, app, logo, or feature request).
               </p>
@@ -609,25 +630,25 @@ export default function HomePage() {
             checklistCounts && (
               <div className="space-y-6">
                 {/* Summary Strip & Jump Links */}
-                <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-slate-200 bg-slate-50 px-3 py-2.5">
+                <div className="flex flex-wrap items-center justify-between gap-4 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-page)] px-4 py-3">
                   <div className="flex flex-wrap items-center gap-3 text-xs">
-                    <span className="inline-flex items-center gap-1 font-medium text-emerald-900">
+                    <span className="inline-flex items-center gap-1 rounded-full border border-[var(--confirmed-border)] bg-[var(--confirmed-bg)] px-2 py-0.5 font-medium text-[var(--confirmed-text)]">
                       <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
                       <span>{checklistCounts.Confirmed} Confirmed</span>
                     </span>
-                    <span className="inline-flex items-center gap-1 font-medium text-amber-900">
+                    <span className="inline-flex items-center gap-1 rounded-full border border-[var(--unclear-border)] bg-[var(--unclear-bg)] px-2 py-0.5 font-medium text-[var(--unclear-text)]">
                       <AlertTriangle
                         className="h-3.5 w-3.5"
                         aria-hidden="true"
                       />
                       <span>{checklistCounts.Unclear} Unclear</span>
                     </span>
-                    <span className="inline-flex items-center gap-1 font-medium text-slate-700">
+                    <span className="inline-flex items-center gap-1 rounded-full border border-[var(--missing-border)] bg-[var(--missing-bg)] px-2 py-0.5 font-medium text-[var(--missing-text)]">
                       <HelpCircle className="h-3.5 w-3.5" aria-hidden="true" />
                       <span>{checklistCounts.Missing} Missing</span>
                     </span>
                     {checklistCounts["Needs manual check"] > 0 && (
-                      <span className="inline-flex items-center gap-1 font-medium text-rose-900">
+                      <span className="inline-flex items-center gap-1 rounded-full border border-[var(--manual-border)] bg-[var(--manual-bg)] px-2 py-0.5 font-medium text-[var(--manual-text)]">
                         <ShieldAlert
                           className="h-3.5 w-3.5"
                           aria-hidden="true"
@@ -641,43 +662,43 @@ export default function HomePage() {
 
                   <nav
                     aria-label="Review sections"
-                    className="flex flex-wrap gap-2 text-xs font-medium text-slate-700"
+                    className="flex flex-wrap gap-3 text-xs font-medium text-[var(--accent)]"
                   >
                     <a
                       href="#section-checklist"
-                      className="underline decoration-slate-300 underline-offset-2 hover:text-slate-900"
+                      className="underline decoration-[var(--border-subtle)] underline-offset-2 hover:text-[var(--accent-hover)]"
                     >
                       Checklist
                     </a>
                     <a
                       href="#section-items"
-                      className="underline decoration-slate-300 underline-offset-2 hover:text-slate-900"
+                      className="underline decoration-[var(--border-subtle)] underline-offset-2 hover:text-[var(--accent-hover)]"
                     >
                       Items
                     </a>
                     {analysis.tensions.length > 0 && (
                       <a
                         href="#section-tensions"
-                        className="underline decoration-slate-300 underline-offset-2 hover:text-slate-900"
+                        className="underline decoration-[var(--border-subtle)] underline-offset-2 hover:text-[var(--accent-hover)]"
                       >
                         Tensions ({analysis.tensions.length})
                       </a>
                     )}
                     <a
                       href="#section-brief"
-                      className="underline decoration-slate-300 underline-offset-2 hover:text-slate-900"
+                      className="underline decoration-[var(--border-subtle)] underline-offset-2 hover:text-[var(--accent-hover)]"
                     >
                       Brief
                     </a>
                     <a
                       href="#section-questions"
-                      className="underline decoration-slate-300 underline-offset-2 hover:text-slate-900"
+                      className="underline decoration-[var(--border-subtle)] underline-offset-2 hover:text-[var(--accent-hover)]"
                     >
                       Questions ({editableQuestions.length})
                     </a>
                     <a
                       href="#section-patcher"
-                      className="underline decoration-slate-300 underline-offset-2 hover:text-slate-900"
+                      className="underline decoration-[var(--border-subtle)] underline-offset-2 hover:text-[var(--accent-hover)]"
                     >
                       Reply Patcher
                     </a>
@@ -686,58 +707,59 @@ export default function HomePage() {
 
                 {/* 8-Point Decision Checklist */}
                 <div id="section-checklist">
-                  <h3 className="text-sm font-semibold text-slate-900">
+                  <h3 className="text-sm font-semibold text-[var(--text-primary)]">
                     8-Point Decision Checklist
                   </h3>
                   <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2">
-                    {CHECKLIST_KEYS.map((key) => (
-                      <div
-                        key={key}
-                        className="flex items-center justify-between gap-2 rounded-md border border-slate-200 bg-slate-50 px-3 py-2"
-                      >
-                        <div className="min-w-0">
-                          <label
-                            htmlFor={`checklist-${key}`}
-                            className="block text-xs font-medium text-slate-700"
-                          >
-                            {CHECKLIST_LABELS[key]}
-                          </label>
-                          <div className="mt-1">
-                            <StatusBadge
-                              status={analysis.decision_checklist[key]}
-                            />
-                          </div>
-                        </div>
-                        <select
-                          id={`checklist-${key}`}
-                          aria-label={`${CHECKLIST_LABELS[key]} status`}
-                          value={analysis.decision_checklist[key]}
-                          onChange={(e) =>
-                            updateChecklistStatus(
-                              key,
-                              e.target.value as ItemStatus
-                            )
-                          }
-                          className="rounded border border-slate-300 bg-white px-2 py-1 text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-slate-500"
+                    {CHECKLIST_KEYS.map((key) => {
+                      const status = analysis.decision_checklist[key];
+                      return (
+                        <div
+                          key={key}
+                          className={`flex items-center justify-between gap-2 rounded-lg border px-3 py-2 shadow-xs ${checklistChipStyle[status]}`}
                         >
-                          {ITEM_STATUSES.map((statusOption) => (
-                            <option key={statusOption} value={statusOption}>
-                              {statusOption}
-                            </option>
-                          ))}
-                        </select>
-                      </div>
-                    ))}
+                          <div className="min-w-0">
+                            <label
+                              htmlFor={`checklist-${key}`}
+                              className="block text-xs font-medium text-[var(--text-primary)]"
+                            >
+                              {CHECKLIST_LABELS[key]}
+                            </label>
+                            <div className="mt-1">
+                              <StatusBadge status={status} />
+                            </div>
+                          </div>
+                          <select
+                            id={`checklist-${key}`}
+                            aria-label={`${CHECKLIST_LABELS[key]} status`}
+                            value={status}
+                            onChange={(e) =>
+                              updateChecklistStatus(
+                                key,
+                                e.target.value as ItemStatus
+                              )
+                            }
+                            className="rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2 py-1 text-xs text-[var(--text-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--accent)]"
+                          >
+                            {ITEM_STATUSES.map((statusOption) => (
+                              <option key={statusOption} value={statusOption}>
+                                {statusOption}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+                      );
+                    })}
                   </div>
                 </div>
 
                 {/* Extracted Items (Editable) */}
                 <div id="section-items">
-                  <div className="flex items-center justify-between">
-                    <h3 className="text-sm font-semibold text-slate-900">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <h3 className="text-sm font-semibold text-[var(--text-primary)]">
                       Extracted Items ({analysis.items.length})
                     </h3>
-                    <span className="text-xs text-slate-500">
+                    <span className="text-xs text-[var(--text-muted)]">
                       Editable — check summaries against quotes
                     </span>
                   </div>
@@ -753,19 +775,25 @@ export default function HomePage() {
                 {/* Vague Terms */}
                 {analysis.vague_terms.length > 0 && (
                   <div>
-                    <h3 className="text-sm font-semibold text-slate-900">
+                    <h3 className="text-sm font-semibold text-[var(--text-primary)]">
                       Flagged Vague Terms ({analysis.vague_terms.length})
                     </h3>
-                    <ul className="mt-2 space-y-1.5">
+                    <ul className="mt-2 space-y-2">
                       {analysis.vague_terms.map((vague, index) => (
                         <li
                           key={`${vague.term}-${index}`}
-                          className="rounded-md border border-amber-200 bg-amber-50/70 px-3 py-2 text-xs text-amber-950"
+                          className="flex items-start gap-2 rounded-lg border border-[var(--border-subtle)] bg-[var(--vague-bg)]/45 px-3 py-2 text-xs text-[var(--vague-text)]"
                         >
-                          <span className="font-semibold">
-                            &ldquo;{vague.term}&rdquo;
-                          </span>{" "}
-                          — {vague.why_vague}
+                          <Sparkles
+                            className="mt-0.5 h-3.5 w-3.5 shrink-0"
+                            aria-hidden="true"
+                          />
+                          <span>
+                            <strong className="rounded bg-[var(--vague-bg)] px-1 py-0.5">
+                              &ldquo;{vague.term}&rdquo;
+                            </strong>{" "}
+                            — {vague.why_vague}
+                          </span>
                         </li>
                       ))}
                     </ul>
@@ -774,22 +802,22 @@ export default function HomePage() {
 
                 {/* Editable Brief */}
                 <div id="section-brief">
-                  <h3 className="text-sm font-semibold text-slate-900">
+                  <h3 className="text-sm font-semibold text-[var(--text-primary)]">
                     Editable Draft Brief (open fields marked &ldquo;
                     {OPEN_FIELD_VALUE}&rdquo;)
                   </h3>
-                  <div className="mt-2 space-y-3">
+                  <div className="mt-2 space-y-4">
                     <div>
                       <div className="flex items-center justify-between">
                         <label
                           htmlFor="brief-deliverable"
-                          className="block text-xs font-medium text-slate-700"
+                          className="block text-xs font-medium text-[var(--text-primary)]"
                         >
                           Deliverable
                         </label>
                         {editableBrief.deliverable.trim() ===
                           OPEN_FIELD_VALUE && (
-                          <span className="text-[11px] font-medium text-slate-500">
+                          <span className="text-[11px] font-medium text-[var(--missing-text)]">
                             Open
                           </span>
                         )}
@@ -801,7 +829,7 @@ export default function HomePage() {
                         onChange={(e) =>
                           updateBriefField("deliverable", e.target.value)
                         }
-                        className="mt-1 w-full rounded-md border border-slate-300 px-2.5 py-1.5 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-500"
+                        className="mt-1 w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-2 text-sm text-[var(--text-primary)] focus:border-[var(--accent)] focus:outline-none focus:ring-2 focus:ring-[var(--accent)]"
                       />
                     </div>
 
@@ -810,12 +838,12 @@ export default function HomePage() {
                         <div className="flex items-center justify-between">
                           <label
                             htmlFor={`brief-${key}`}
-                            className="block text-xs font-medium text-slate-700"
+                            className="block text-xs font-medium text-[var(--text-primary)]"
                           >
                             {CHECKLIST_LABELS[key]}
                           </label>
                           {editableBrief[key].trim() === OPEN_FIELD_VALUE && (
-                            <span className="text-[11px] font-medium text-slate-500">
+                            <span className="text-[11px] font-medium text-[var(--missing-text)]">
                               Open
                             </span>
                           )}
@@ -825,7 +853,7 @@ export default function HomePage() {
                           type="text"
                           value={editableBrief[key]}
                           onChange={(e) => updateBriefField(key, e.target.value)}
-                          className="mt-1 w-full rounded-md border border-slate-300 px-2.5 py-1.5 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-500"
+                          className="mt-1 w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-2 text-sm text-[var(--text-primary)] focus:border-[var(--accent)] focus:outline-none focus:ring-2 focus:ring-[var(--accent)]"
                         />
                       </div>
                     ))}
@@ -833,7 +861,7 @@ export default function HomePage() {
                     <div>
                       <label
                         htmlFor="brief-notes"
-                        className="block text-xs font-medium text-slate-700"
+                        className="block text-xs font-medium text-[var(--text-primary)]"
                       >
                         Additional Notes
                       </label>
@@ -845,7 +873,7 @@ export default function HomePage() {
                           updateBriefField("notes", e.target.value)
                         }
                         placeholder="Optional internal scoping notes..."
-                        className="mt-1 w-full rounded-md border border-slate-300 px-2.5 py-1.5 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-500"
+                        className="mt-1 w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-2 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent)] focus:outline-none focus:ring-2 focus:ring-[var(--accent)]"
                       />
                     </div>
                   </div>
@@ -853,11 +881,11 @@ export default function HomePage() {
 
                 {/* Prioritised Client Questions */}
                 <div id="section-questions">
-                  <h3 className="text-sm font-semibold text-slate-900">
+                  <h3 className="text-sm font-semibold text-[var(--text-primary)]">
                     Prioritised Client Questions ({editableQuestions.length} / 7)
                   </h3>
                   {editableQuestions.length === 0 ? (
-                    <p className="mt-1 text-xs text-slate-600">
+                    <p className="mt-2 text-xs text-[var(--text-muted)]">
                       No open questions.
                     </p>
                   ) : (
@@ -865,13 +893,13 @@ export default function HomePage() {
                       {editableQuestions.map((q, idx) => (
                         <li
                           key={`${q.category}-${idx}`}
-                          className="rounded-md border border-slate-200 p-2.5"
+                          className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3 shadow-xs"
                         >
-                          <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2 text-xs">
-                            <span className="font-semibold text-slate-700">
+                          <div className="mb-2 flex flex-wrap items-center justify-between gap-2 text-xs">
+                            <span className="font-semibold text-[var(--text-primary)]">
                               #{idx + 1} · {q.category}
                             </span>
-                            <div className="flex items-center gap-1.5">
+                            <div className="flex items-center gap-2">
                               <label
                                 htmlFor={`question-priority-${idx}`}
                                 className="sr-only"
@@ -887,7 +915,7 @@ export default function HomePage() {
                                       .value as QuestionPriority,
                                   })
                                 }
-                                className="rounded border border-slate-300 bg-white px-1.5 py-0.5 text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-slate-500"
+                                className="rounded-md border border-[var(--border-subtle)] bg-[var(--bg-page)] px-2 py-0.5 text-xs text-[var(--text-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--accent)]"
                               >
                                 {QUESTION_PRIORITIES.map((priority) => (
                                   <option key={priority} value={priority}>
@@ -910,7 +938,7 @@ export default function HomePage() {
                             onChange={(e) =>
                               updateQuestion(idx, { question: e.target.value })
                             }
-                            className="w-full rounded border border-slate-300 px-2 py-1 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-500"
+                            className="w-full rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 py-1.5 text-sm text-[var(--text-primary)] focus:border-[var(--accent)] focus:outline-none focus:ring-2 focus:ring-[var(--accent)]"
                           />
                         </li>
                       ))}

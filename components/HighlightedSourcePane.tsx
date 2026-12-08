@@ -1,4 +1,9 @@
-import { AlertTriangle, Highlighter, Sparkles } from "lucide-react";
+import {
+  AlertTriangle,
+  CheckCircle2,
+  Highlighter,
+  Sparkles,
+} from "lucide-react";
 import type { AnalysisItem, VagueTerm } from "@/lib/schema";
 import { buildHighlightSpans } from "@/lib/verify";
 
@@ -19,27 +24,43 @@ export function HighlightedSourcePane({
   const spans = buildHighlightSpans(analysedText, requestItems, vagueTerms);
 
   return (
-    <div className="mt-2 space-y-3 border-t border-slate-200 pt-4">
+    <div className="mt-2 space-y-4 border-t border-[var(--border-subtle)] pt-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h3 className="inline-flex items-center gap-1.5 text-sm font-semibold text-slate-900">
-          <Highlighter className="h-4 w-4 text-slate-600" aria-hidden="true" />
+        <h3 className="inline-flex items-center gap-2 text-sm font-semibold text-[var(--text-primary)]">
+          <Highlighter
+            className="h-4 w-4 text-[var(--accent)]"
+            aria-hidden="true"
+          />
           <span>Highlighted Request</span>
         </h3>
 
-        <div className="flex flex-wrap items-center gap-3 text-xs text-slate-700">
+        <div className="flex flex-wrap items-center gap-3 text-xs text-[var(--text-muted)]">
           <span className="inline-flex items-center gap-1.5">
-            <span
-              className="inline-block h-3 w-3 rounded-xs border border-sky-400 bg-sky-100"
+            <CheckCircle2
+              className="h-3.5 w-3.5 text-[var(--confirmed-text)]"
               aria-hidden="true"
             />
-            <span>Verified quote</span>
+            <span className="rounded-xs border border-[var(--confirmed-border)] bg-[var(--confirmed-bg)] px-1.5 py-0.5 font-medium text-[var(--confirmed-text)]">
+              Confirmed quote
+            </span>
           </span>
           <span className="inline-flex items-center gap-1.5">
-            <span
-              className="inline-block h-3 w-3 rounded-xs border border-amber-400 bg-amber-100"
+            <AlertTriangle
+              className="h-3.5 w-3.5 text-[var(--unclear-text)]"
               aria-hidden="true"
             />
-            <span>Vague word</span>
+            <span className="rounded-xs border border-[var(--unclear-border)] bg-[var(--unclear-bg)] px-1.5 py-0.5 font-medium text-[var(--unclear-text)]">
+              Unclear quote
+            </span>
+          </span>
+          <span className="inline-flex items-center gap-1.5">
+            <Sparkles
+              className="h-3.5 w-3.5 text-[var(--vague-text)]"
+              aria-hidden="true"
+            />
+            <span className="rounded-xs bg-[var(--vague-bg)] px-1.5 py-0.5 font-medium text-[var(--vague-text)]">
+              Vague word
+            </span>
           </span>
         </div>
       </div>
@@ -47,10 +68,10 @@ export function HighlightedSourcePane({
       {isStale && (
         <div
           role="status"
-          className="flex items-start gap-2 rounded-md border border-slate-300 bg-slate-100 px-3 py-2 text-xs text-slate-800"
+          className="flex items-start gap-2 rounded-lg border border-[var(--manual-border)] bg-[var(--manual-bg)] px-3 py-2 text-xs text-[var(--manual-text)]"
         >
           <AlertTriangle
-            className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-700"
+            className="mt-0.5 h-3.5 w-3.5 shrink-0"
             aria-hidden="true"
           />
           <span>
@@ -62,7 +83,7 @@ export function HighlightedSourcePane({
 
       <div
         aria-label="Original request with verified quotes and vague terms highlighted"
-        className="whitespace-pre-wrap rounded-md border border-slate-200 bg-slate-50 p-3.5 text-sm leading-relaxed text-slate-900"
+        className="whitespace-pre-wrap rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-page)] p-4 text-sm leading-relaxed text-[var(--text-primary)]"
       >
         {spans.map((span) => {
           if (span.kind === "vague") {
@@ -70,7 +91,7 @@ export function HighlightedSourcePane({
               <mark
                 key={`${span.start}-${span.end}`}
                 title="Flagged vague term"
-                className="rounded-xs border-b-2 border-amber-500 bg-amber-100 px-0.5 text-amber-950"
+                className="rounded-xs border-b-2 border-[var(--vague-text)] bg-[var(--vague-bg)] px-0.5 text-[var(--vague-text)]"
               >
                 {span.text}
               </mark>
@@ -89,8 +110,8 @@ export function HighlightedSourcePane({
                 }
                 className={
                   isConfirmed
-                    ? "rounded-xs border-b-2 border-emerald-500 bg-emerald-100/80 px-0.5 text-emerald-950"
-                    : "rounded-xs border-b-2 border-sky-500 bg-sky-100/90 px-0.5 text-sky-950"
+                    ? "rounded-xs border-b-2 border-[var(--confirmed-border)] bg-[var(--confirmed-bg)] px-0.5 text-[var(--confirmed-text)]"
+                    : "rounded-xs border-b-2 border-[var(--unclear-border)] bg-[var(--unclear-bg)] px-0.5 text-[var(--unclear-text)]"
                 }
               >
                 {span.text}
@@ -102,7 +123,7 @@ export function HighlightedSourcePane({
         })}
       </div>
 
-      <p className="flex items-center gap-1.5 text-xs text-slate-500">
+      <p className="flex items-center gap-1.5 text-xs text-[var(--text-muted)]">
         <Sparkles className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
         <span>
           Only exact quotes verified against your pasted text are highlighted.

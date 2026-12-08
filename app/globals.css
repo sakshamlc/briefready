@@ -1,1 +1,48 @@
 @import "tailwindcss";
+
+:root {
+  --bg-page: #F8FAFC;
+  --bg-surface: #FFFFFF;
+  --border-subtle: #E2E8F0;
+  --text-primary: #0F172A;
+  --text-muted: #475569;
+  --accent: #0F766E;
+  --accent-hover: #115E59;
+
+  --confirmed-text: #166534;
+  --confirmed-bg: #DCFCE7;
+  --confirmed-border: #86EFAC;
+
+  --unclear-text: #1E40AF;
+  --unclear-bg: #DBEAFE;
+  --unclear-border: #93C5FD;
+
+  --missing-text: #991B1B;
+  --missing-bg: #FEE2E2;
+  --missing-border: #FCA5A5;
+
+  --manual-text: #9A3412;
+  --manual-bg: #FFEDD5;
+  --manual-border: #FDBA74;
+
+  --tension-text: #6B21A8;
+  --tension-bg: #F3E8FF;
+  --tension-border: #D8B4FE;
+
+  --vague-text: #713F12;
+  --vague-bg: #FEF08A;
+}
+
+body {
+  background-color: var(--bg-page);
+  color: var(--text-primary);
+}
+
+a:focus-visible,
+button:focus-visible,
+input:focus-visible,
+textarea:focus-visible,
+select:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}

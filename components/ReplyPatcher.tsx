@@ -139,12 +139,12 @@ export function ReplyPatcher({
   return (
     <div
       id="section-patcher"
-      className="rounded-lg border border-slate-200 bg-slate-50/70 p-4"
+      className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-page)] p-4 shadow-xs"
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h3 className="inline-flex items-center gap-1.5 text-sm font-semibold text-slate-900">
+        <h3 className="inline-flex items-center gap-2 text-sm font-semibold text-[var(--text-primary)]">
           <MessageSquarePlus
-            className="h-4 w-4 text-slate-700"
+            className="h-4 w-4 text-[var(--accent)]"
             aria-hidden="true"
           />
           <span>Client Reply Patcher</span>
@@ -157,7 +157,7 @@ export function ReplyPatcher({
               onUndo();
               setStatusMessage("Reverted the last applied reply patch.");
             }}
-            className="inline-flex items-center gap-1.5 rounded-md border border-slate-300 bg-white px-2.5 py-1 text-xs font-medium text-slate-800 hover:bg-slate-100 focus:outline-none focus:ring-2 focus:ring-slate-500"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-1 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-page)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]"
           >
             <Undo2 className="h-3.5 w-3.5" aria-hidden="true" />
             <span>Undo last patch</span>
@@ -165,15 +165,15 @@ export function ReplyPatcher({
         )}
       </div>
 
-      <p className="mt-1 text-xs text-slate-600">
+      <p className="mt-2 text-xs text-[var(--text-muted)]">
         Paste the client&apos;s follow-up reply to propose verified brief updates.
         Nothing changes unless you tick and apply it.
       </p>
 
-      <div className="mt-3 space-y-2.5">
+      <div className="mt-4 space-y-2">
         <label
           htmlFor="client-reply-input"
-          className="block text-xs font-medium text-slate-700"
+          className="block text-xs font-medium text-[var(--text-primary)]"
         >
           Client&apos;s reply ({MIN_REPLY_LENGTH}–{MAX_INPUT_LENGTH} characters)
         </label>
@@ -183,14 +183,14 @@ export function ReplyPatcher({
           value={replyText}
           onChange={(e) => setReplyText(e.target.value)}
           placeholder='For example: "We want Home, Menu, Contact pages. Budget is Rs 30,000. Hosting on Vercel."'
-          className="w-full rounded-md border border-slate-300 bg-white p-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-slate-600 focus:outline-none focus:ring-2 focus:ring-slate-500"
+          className="w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent)] focus:outline-none focus:ring-2 focus:ring-[var(--accent)]"
         />
 
         <button
           type="button"
           disabled={loading}
           onClick={() => void handleCheckReply()}
-          className="inline-flex items-center gap-2 rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-900 hover:bg-slate-100 focus:outline-none focus:ring-2 focus:ring-slate-500 disabled:opacity-60"
+          className="inline-flex items-center gap-2 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-2 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-page)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] disabled:opacity-60"
         >
           {loading ? (
             <>
@@ -206,7 +206,7 @@ export function ReplyPatcher({
       {errorMessage && (
         <div
           role="alert"
-          className="mt-3 flex items-start gap-2 rounded-md border border-rose-200 bg-rose-50 p-2.5 text-xs text-rose-900"
+          className="mt-4 flex items-start gap-2 rounded-lg border border-[var(--missing-border)] bg-[var(--missing-bg)] p-3 text-xs text-[var(--missing-text)]"
         >
           <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
           <span>{errorMessage}</span>
@@ -216,19 +216,22 @@ export function ReplyPatcher({
       {statusMessage && (
         <div
           role="status"
-          className="mt-3 flex items-start gap-2 rounded-md border border-slate-300 bg-white p-2.5 text-xs text-slate-800"
+          className="mt-4 flex items-start gap-2 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3 text-xs text-[var(--text-primary)]"
         >
-          <Info className="mt-0.5 h-4 w-4 shrink-0 text-slate-600" aria-hidden="true" />
+          <Info
+            className="mt-0.5 h-4 w-4 shrink-0 text-[var(--accent)]"
+            aria-hidden="true"
+          />
           <span>{statusMessage}</span>
         </div>
       )}
 
       {proposals !== null && (
-        <div className="mt-4 space-y-3 border-t border-slate-200 pt-3">
+        <div className="mt-4 space-y-4 border-t border-[var(--border-subtle)] pt-4">
           {droppedCount > 0 && (
             <div
               role="status"
-              className="flex items-start gap-2 rounded-md border border-amber-200 bg-amber-50 p-2.5 text-xs text-amber-950"
+              className="flex items-start gap-2 rounded-lg border border-[var(--manual-border)] bg-[var(--manual-bg)] p-3 text-xs text-[var(--manual-text)]"
             >
               <ShieldAlert
                 className="mt-0.5 h-4 w-4 shrink-0"
@@ -243,14 +246,14 @@ export function ReplyPatcher({
           )}
 
           {proposals.length === 0 ? (
-            <p className="text-xs text-slate-600">
+            <p className="text-xs text-[var(--text-muted)]">
               No verified updates found in this reply. Your brief is unchanged.
             </p>
           ) : (
             <>
               {safeProposals.length > 0 && (
                 <div className="space-y-2">
-                  <p className="text-xs font-semibold text-slate-800">
+                  <p className="text-xs font-semibold text-[var(--text-primary)]">
                     Proposed Updates (select updates to apply)
                   </p>
                   <ul className="space-y-2">
@@ -259,32 +262,32 @@ export function ReplyPatcher({
                       return (
                         <li
                           key={proposal.id}
-                          className="rounded-md border border-slate-200 bg-white p-2.5 text-xs"
+                          className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3 text-xs"
                         >
                           <label className="flex cursor-pointer items-start gap-2.5">
                             <input
                               type="checkbox"
                               checked={checked}
                               onChange={() => toggleProposal(proposal.id)}
-                              className="mt-0.5 h-4 w-4 rounded border-slate-300 text-slate-900 focus:ring-slate-500"
+                              className="mt-0.5 h-4 w-4 rounded border-[var(--border-subtle)] accent-[var(--accent)] focus:ring-[var(--accent)]"
                             />
                             <div className="min-w-0 flex-1 space-y-1">
-                              <div className="font-semibold text-slate-900">
+                              <div className="font-semibold text-[var(--text-primary)]">
                                 {proposal.label}
                               </div>
-                              <div className="flex flex-wrap items-center gap-1.5 text-slate-700">
-                                <span className="rounded bg-slate-100 px-1.5 py-0.5 line-through">
+                              <div className="flex flex-wrap items-center gap-1.5 text-[var(--text-primary)]">
+                                <span className="rounded bg-[var(--bg-page)] px-1.5 py-0.5 text-[var(--text-muted)] line-through">
                                   {proposal.old_value}
                                 </span>
                                 <ArrowRight
-                                  className="h-3 w-3 shrink-0 text-slate-500"
+                                  className="h-3 w-3 shrink-0 text-[var(--text-muted)]"
                                   aria-hidden="true"
                                 />
-                                <span className="rounded bg-emerald-50 px-1.5 py-0.5 font-medium text-emerald-950">
+                                <span className="rounded border border-[var(--confirmed-border)] bg-[var(--confirmed-bg)] px-1.5 py-0.5 font-medium text-[var(--confirmed-text)]">
                                   {proposal.new_value}
                                 </span>
                               </div>
-                              <div className="inline-flex items-center gap-1 text-sky-900">
+                              <div className="inline-flex items-center gap-1 text-[var(--unclear-text)]">
                                 <Quote
                                   className="h-3 w-3 shrink-0"
                                   aria-hidden="true"
@@ -295,7 +298,7 @@ export function ReplyPatcher({
                                 </span>
                               </div>
                               {proposal.hedged && (
-                                <div className="flex items-center gap-1.5 rounded border border-amber-300 bg-amber-50 px-2 py-1 text-[11px] font-medium text-amber-950">
+                                <div className="flex items-center gap-1.5 rounded border border-[var(--unclear-border)] bg-[var(--unclear-bg)] px-2 py-1 text-[11px] font-medium text-[var(--unclear-text)]">
                                   <AlertTriangle
                                     className="h-3.5 w-3.5 shrink-0"
                                     aria-hidden="true"
@@ -316,20 +319,20 @@ export function ReplyPatcher({
 
               {conflictProposals.length > 0 && (
                 <div className="space-y-2">
-                  <p className="text-xs font-semibold text-rose-900">
+                  <p className="text-xs font-semibold text-[var(--missing-text)]">
                     Conflicts with Confirmed Items (Not Applied)
                   </p>
                   <ul className="space-y-2">
                     {conflictProposals.map((conflict) => (
                       <li
                         key={conflict.id}
-                        className="rounded-md border border-rose-300 bg-rose-50/70 p-2.5 text-xs"
+                        className="rounded-lg border border-[var(--missing-border)] bg-[var(--missing-bg)] p-3 text-xs"
                       >
                         <div className="flex flex-wrap items-center justify-between gap-2">
-                          <span className="font-semibold text-slate-900">
+                          <span className="font-semibold text-[var(--text-primary)]">
                             {conflict.label}
                           </span>
-                          <span className="inline-flex items-center gap-1 rounded-full border border-rose-300 bg-rose-100 px-2 py-0.5 text-[11px] font-medium text-rose-950">
+                          <span className="inline-flex items-center gap-1 rounded-full border border-[var(--missing-border)] bg-[var(--bg-surface)] px-2 py-0.5 text-[11px] font-medium text-[var(--missing-text)]">
                             <ShieldAlert
                               className="h-3 w-3 shrink-0"
                               aria-hidden="true"
@@ -337,26 +340,26 @@ export function ReplyPatcher({
                             <span>Conflict — not applied</span>
                           </span>
                         </div>
-                        <div className="mt-1.5 grid grid-cols-1 gap-1.5 sm:grid-cols-2">
-                          <div className="rounded border border-rose-200 bg-white px-2 py-1 text-slate-800">
-                            <span className="block text-[11px] font-medium text-slate-500">
+                        <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2">
+                          <div className="rounded-md border border-[var(--missing-border)] bg-[var(--bg-surface)] px-2.5 py-1.5 text-[var(--text-primary)]">
+                            <span className="block text-[11px] font-medium text-[var(--text-muted)]">
                               Current Confirmed
                             </span>
                             <span>{conflict.old_value}</span>
                           </div>
-                          <div className="rounded border border-rose-200 bg-white px-2 py-1 text-slate-800">
-                            <span className="block text-[11px] font-medium text-slate-500">
+                          <div className="rounded-md border border-[var(--missing-border)] bg-[var(--bg-surface)] px-2.5 py-1.5 text-[var(--text-primary)]">
+                            <span className="block text-[11px] font-medium text-[var(--text-muted)]">
                               Proposed in Reply
                             </span>
                             <span>{conflict.new_value}</span>
                           </div>
                         </div>
-                        <p className="mt-1.5 text-sky-950">
+                        <p className="mt-2 text-[var(--unclear-text)]">
                           Reply quote: &ldquo;
                           {conflict.supporting_quote_from_reply}&rdquo;
                         </p>
                         {conflict.conflict_reason && (
-                          <p className="mt-1 text-rose-950">
+                          <p className="mt-1 font-medium text-[var(--missing-text)]">
                             {conflict.conflict_reason}
                           </p>
                         )}
@@ -366,13 +369,13 @@ export function ReplyPatcher({
                 </div>
               )}
 
-              <div className="flex flex-wrap items-center gap-2 pt-1">
+              <div className="flex flex-wrap items-center gap-2 pt-2">
                 {safeProposals.length > 0 && (
                   <button
                     type="button"
                     disabled={approvedIds.length === 0}
                     onClick={handleApply}
-                    className="inline-flex items-center gap-1.5 rounded-md bg-slate-900 px-3 py-1.5 text-xs font-medium text-white hover:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-slate-500 disabled:opacity-50"
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--accent)] px-3 py-2 text-xs font-medium text-white hover:bg-[var(--accent-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] focus-visible:ring-offset-2 disabled:opacity-50"
                   >
                     <CheckSquare className="h-3.5 w-3.5" aria-hidden="true" />
                     <span>
@@ -383,7 +386,7 @@ export function ReplyPatcher({
                 <button
                   type="button"
                   onClick={handleCancelProposals}
-                  className="inline-flex items-center gap-1.5 rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-100 focus:outline-none focus:ring-2 focus:ring-slate-500"
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-2 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-page)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]"
                 >
                   <X className="h-3.5 w-3.5" aria-hidden="true" />
                   <span>Cancel</span>

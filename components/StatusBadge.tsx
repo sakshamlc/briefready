@@ -18,19 +18,23 @@ const STATUS_STYLES: Record<
   }
 > = {
   Confirmed: {
-    classes: "border-emerald-300 bg-emerald-50 text-emerald-900",
+    classes:
+      "border-[var(--confirmed-border)] bg-[var(--confirmed-bg)] text-[var(--confirmed-text)]",
     Icon: CheckCircle2,
   },
   Unclear: {
-    classes: "border-amber-300 bg-amber-50 text-amber-900",
+    classes:
+      "border-[var(--unclear-border)] bg-[var(--unclear-bg)] text-[var(--unclear-text)]",
     Icon: AlertTriangle,
   },
   Missing: {
-    classes: "border-slate-300 bg-slate-100 text-slate-800",
+    classes:
+      "border-[var(--missing-border)] bg-[var(--missing-bg)] text-[var(--missing-text)]",
     Icon: HelpCircle,
   },
   "Needs manual check": {
-    classes: "border-rose-300 bg-rose-50 text-rose-900",
+    classes:
+      "border-[var(--manual-border)] bg-[var(--manual-bg)] text-[var(--manual-text)]",
     Icon: ShieldAlert,
   },
 };
