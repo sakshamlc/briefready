@@ -26,6 +26,12 @@ import {
   formatBriefAsText,
   formatQuestionsAsText,
 } from "@/lib/export";
+import {
+  DRAFT_STORAGE_KEY,
+  restoreDraftFromStorage,
+  serializeDraftForStorage,
+  shouldShowNonRequestMessage,
+} from "@/lib/draft";
 import { applyApprovedPatches, type BriefSnapshot } from "@/lib/patch";
 import { DEFAULT_SAMPLE_TEXT } from "@/lib/samples";
 import {
@@ -46,18 +52,6 @@ import {
   QuestionPriority,
   VerifiedPatchProposal,
 } from "@/lib/schema";
-
-const DRAFT_STORAGE_KEY = "briefready:draft:v1";
-
-interface SavedDraft {
-  inputText: string;
-  analysedText?: string;
-  analysis: Analysis | null;
-  source: "ai" | "fallback" | null;
-  fallbackReason: string | null;
-  editableBrief: EditableBrief | null;
-  editableQuestions: ClientQuestion[];
-}
 
 export default function HomePage() {
   const [inputText, setInputText] = useState("");
@@ -82,35 +76,18 @@ export default function HomePage() {
 
   useEffect(() => {
     try {
-      const raw = window.localStorage.getItem(DRAFT_STORAGE_KEY);
-      if (raw) {
-        const parsed = JSON.parse(raw) as Partial<SavedDraft>;
-        if (typeof parsed.inputText === "string") {
-          setInputText(parsed.inputText);
-        }
-        if (typeof parsed.analysedText === "string") {
-          setAnalysedText(parsed.analysedText);
-        } else if (typeof parsed.inputText === "string") {
-          setAnalysedText(parsed.inputText.trim());
-        }
-        if (parsed.analysis) {
-          setAnalysis(parsed.analysis);
-        }
-        if (parsed.source === "ai" || parsed.source === "fallback") {
-          setSource(parsed.source);
-        }
-        if (typeof parsed.fallbackReason === "string") {
-          setFallbackReason(parsed.fallbackReason);
-        }
-        if (parsed.editableBrief) {
-          setEditableBrief(parsed.editableBrief);
-        }
-        if (Array.isArray(parsed.editableQuestions)) {
-          setEditableQuestions(parsed.editableQuestions);
-        }
-      }
+      const restored = restoreDraftFromStorage(
+        window.localStorage.getItem(DRAFT_STORAGE_KEY)
+      );
+      setInputText(restored.inputText);
+      setAnalysedText(restored.analysedText);
+      setAnalysis(restored.analysis);
+      setSource(restored.source);
+      setFallbackReason(restored.fallbackReason);
+      setEditableBrief(restored.editableBrief);
+      setEditableQuestions(restored.editableQuestions);
     } catch {
-      // Ignore malformed localStorage drafts
+      // Ignore storage access errors
     } finally {
       setHydrated(true);
     }
@@ -118,7 +95,7 @@ export default function HomePage() {
 
   useEffect(() => {
     if (!hydrated) return;
-    const draft: SavedDraft = {
+    const serialized = serializeDraftForStorage({
       inputText,
       analysedText,
       analysis,
@@ -126,9 +103,13 @@ export default function HomePage() {
       fallbackReason,
       editableBrief,
       editableQuestions,
-    };
+    });
     try {
-      window.localStorage.setItem(DRAFT_STORAGE_KEY, JSON.stringify(draft));
+      if (serialized === null) {
+        window.localStorage.removeItem(DRAFT_STORAGE_KEY);
+      } else {
+        window.localStorage.setItem(DRAFT_STORAGE_KEY, serialized);
+      }
     } catch {
       // Ignore storage quota errors
     }
@@ -151,6 +132,15 @@ export default function HomePage() {
     setCopiedTarget(null);
 
     if (textToAnalyse.length < MIN_INPUT_LENGTH) {
+      if (textToAnalyse.length === 0) {
+        setAnalysedText("");
+        setAnalysis(null);
+        setSource(null);
+        setFallbackReason(null);
+        setEditableBrief(null);
+        setEditableQuestions([]);
+        setUndoStack([]);
+      }
       setErrorMessage(
         `Please paste at least ${MIN_INPUT_LENGTH} characters (currently ${textToAnalyse.length}).`
       );
@@ -198,6 +188,21 @@ export default function HomePage() {
       setErrorMessage("Could not reach the analysis endpoint. Please try again.");
     } finally {
       setLoading(false);
+    }
+  }
+
+  function handleInputChange(nextValue: string) {
+    setInputText(nextValue);
+    if (nextValue.trim().length === 0) {
+      setAnalysedText("");
+      setAnalysis(null);
+      setSource(null);
+      setFallbackReason(null);
+      setEditableBrief(null);
+      setEditableQuestions([]);
+      setUndoStack([]);
+      setErrorMessage(null);
+      setCopiedTarget(null);
     }
   }
 
@@ -434,7 +439,7 @@ export default function HomePage() {
               id="client-request-input"
               rows={7}
               value={inputText}
-              onChange={(e) => setInputText(e.target.value)}
+              onChange={(e) => handleInputChange(e.target.value)}
               placeholder="Paste a WhatsApp, email, or chat message from a client..."
               className="w-full rounded-md border border-slate-300 bg-white p-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-slate-600 focus:outline-none focus:ring-2 focus:ring-slate-500"
             />
@@ -564,7 +569,9 @@ export default function HomePage() {
             </div>
           )}
 
-          {!loading && !analysis && (
+          {!loading &&
+            (!analysis ||
+              (inputText.trim().length === 0 && !analysis.is_valid_request)) && (
             <div className="flex flex-col items-center justify-center gap-2 rounded-md border border-dashed border-slate-200 py-14 text-center text-sm text-slate-600">
               <FileText className="h-6 w-6 text-slate-400" aria-hidden="true" />
               <p className="max-w-sm">
@@ -575,7 +582,12 @@ export default function HomePage() {
             </div>
           )}
 
-          {!loading && analysis && !analysis.is_valid_request && (
+          {shouldShowNonRequestMessage({
+            loading,
+            analysis,
+            inputText,
+            analysedText,
+          }) && (
             <div
               role="status"
               className="rounded-md border border-slate-300 bg-slate-50 p-4 text-sm text-slate-800"
