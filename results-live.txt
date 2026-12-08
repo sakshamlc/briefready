@@ -1,0 +1,103 @@
+Evaluating 10 samples against https://briefready-phi-ten.vercel.app/api/analyse (3s spacing, 1 retry on fallback)...
+
+--- Sample 1 (source: ai) ---
+valid_request: true
+Confirmed (1): deliverable="website"
+Unclear (6): constraint="modern"; constraint="quickly"; constraint="simple"; features="maybe show our menu"; features="let people order cakes"; deadline="before the festival"
+Rejected quotes (Needs manual check): 0
+Missing checklist (6): pages, content, responsibilities, budget, hosting, definition_of_done
+Tensions: 1
+Questions (7): [High:features] To balance keeping things simple with ordering, do you only need an enquiry form or full online payments? | [High:deadline] What exact date does your festival start? | [Medium:pages] What specific pages do you want included on your website? | [Medium:budget] What is your budget for this project? | [Low:content] Who will provide the text and images for your website? | [Low:hosting] Who will handle your domain and hosting setup? | [Low:definition_of_done] What needs to be completed for you to consider this project finished?
+
+Sample 2: initial attempt used fallback (Gemini JSON did not match the required schema.); waiting 3s to retry once...
+--- Sample 2 (source: ai) ---
+valid_request: true
+Confirmed (1): deliverable="Build an app for my gym"
+Unclear (2): features="Something nice"; deadline="Soon"
+Rejected quotes (Needs manual check): 0
+Missing checklist (6): pages, content, responsibilities, budget, hosting, definition_of_done
+Tensions: 0
+Questions (7): [High:deadline] What is your exact target launch date? | [High:definition_of_done] What needs to be completed for you to consider this project finished? | [High:features] What specific features do you want included in your app? | [Medium:budget] What is your budget for this project? | [Medium:pages] How many sections or screens do you want in your app? | [Low:content] Will you provide all the content for your app, or do you need help creating it? | [Low:hosting] Do you have a preference for where your app is hosted or published?
+
+Sample 3: initial attempt used fallback (Gemini API server error (503).); waiting 3s to retry once...
+--- Sample 3 (source: fallback) ---
+fallback_reason: Gemini API server error (504).
+valid_request: true
+Confirmed (0): none
+Unclear (3): deliverable="Requested deliverable (logo) — confirm exact scope"; features="Mentioned "social posts" — details need confirmation"; budget="Mentioned "budget is tight" — details need confirmation"
+Rejected quotes (Needs manual check): 0
+Missing checklist (6): pages, content, responsibilities, deadline, hosting, definition_of_done
+Tensions: 0
+Questions (7): [High:pages] Which exact pages, screens, or deliverables are needed, and how many total? | [High:features] Which exact features are required for v1, and which ones should be excluded? | [High:deadline] What is the exact target launch date or milestone, and are there any interim review dates? | [High:budget] What is your target budget range for this project? | [High:definition_of_done] What specific test or outcome must be working for you to consider the project finished? | [Medium:content] Who will supply the final text, images, or other content assets, and when will they be ready? | [Medium:hosting] Where should the project be hosted, and who owns the domain and hosting account?
+
+Sample 4: initial attempt used fallback (Gemini API server error (504).); waiting 3s to retry once...
+--- Sample 4 (source: fallback) ---
+fallback_reason: Gemini API server error (503).
+valid_request: true
+Confirmed (0): none
+Unclear (6): deliverable="Requested deliverable (site) — confirm exact scope"; pages="Mentioned "4 page" — details need confirmation"; content="Mentioned "text" — details need confirmation"; responsibility="Mentioned "We will provide" — details need confirmation"; deadline="Mentioned "Deadline" — details need confirmation"; budget="Mentioned "Budget" — details need confirmation"
+Rejected quotes (Needs manual check): 0
+Missing checklist (3): features, hosting, definition_of_done
+Tensions: 0
+Questions (7): [High:pages] Which exact pages, screens, or deliverables are needed, and how many total? | [High:features] Which exact features are required for v1, and which ones should be excluded? | [High:deadline] What is the exact target launch date or milestone, and are there any interim review dates? | [High:budget] What is your target budget range for this project? | [High:definition_of_done] What specific test or outcome must be working for you to consider the project finished? | [Medium:content] Who will supply the final text, images, or other content assets, and when will they be ready? | [Medium:hosting] Where should the project be hosted, and who owns the domain and hosting account?
+
+--- Sample 5 (source: ai) ---
+valid_request: true
+Confirmed (3): deliverable="Need a landing page with a signup form"; hosting="Hosting on Vercel"; definition_of_done="Done when the form emails us each signup"
+Unclear (0): none
+Rejected quotes (Needs manual check): 0
+Missing checklist (4): content, responsibilities, deadline, budget
+Tensions: 0
+Questions (6): [High:deadline] When do you need your landing page launched? | [High:features] Which exact features are required for v1, and which ones should be excluded? | [Medium:budget] What is your budget for this project? | [Medium:pages] How many sections or specific subsections do you want on your landing page? | [Medium:content] Will you provide the text and images for your landing page? | [Low:responsibilities] Do you need any design work done, or will you provide a ready design?
+
+--- Sample 6 (source: ai) ---
+valid_request: true
+Confirmed (2): features="No online payments"; features="Customers only send an enquiry"
+Unclear (0): none
+Rejected quotes (Needs manual check): 0
+Missing checklist (7): pages, content, responsibilities, deadline, budget, hosting, definition_of_done
+Tensions: 0
+Questions (7): [High:deliverable] What exactly do you want built? | [High:definition_of_done] What does a successful launch look like to you? | [Medium:budget] What is your budget for this project? | [Medium:deadline] When do you need this completed? | [Medium:pages] How many sections or screens do you need? | [Low:content] Will you provide the text and images? | [Low:hosting] Do you have web hosting set up?
+
+--- Sample 7 (source: ai) ---
+valid_request: true
+Confirmed (2): constraint="No blog"; pages="A gallery and a contact page"
+Unclear (0): none
+Rejected quotes (Needs manual check): 0
+Missing checklist (6): content, responsibilities, deadline, budget, hosting, definition_of_done
+Tensions: 0
+Questions (7): [High:deliverable] What exactly do you want built? | [High:definition_of_done] What does complete look like for your project? | [Medium:budget] What is your budget for this project? | [Medium:deadline] What is your target deadline for your project? | [Low:content] Will you provide all the content for your project? | [Low:hosting] Do you need help with your hosting setup? | [Low:responsibilities] Who will handle the maintenance of your project?
+
+Sample 8: initial attempt used fallback (Gemini API server error (503).); waiting 3s to retry once...
+--- Sample 8 (source: fallback) ---
+fallback_reason: Gemini API server error (503).
+valid_request: true
+Confirmed (0): none
+Unclear (1): features="Mentioned "chat" — details need confirmation"
+Rejected quotes (Needs manual check): 0
+Missing checklist (7): pages, content, responsibilities, deadline, budget, hosting, definition_of_done
+Tensions: 1
+Questions (7): [High:deliverable] What exactly do you want built? | [High:pages] Which exact pages, screens, or deliverables are needed, and how many total? | [High:features] Since you want to keep things simple, which of these features are essential for version 1? | [High:deadline] What is the exact target launch date or milestone, and are there any interim review dates? | [High:budget] What is your target budget range for this project? | [High:definition_of_done] What specific test or outcome must be working for you to consider the project finished? | [Medium:content] Who will supply the final text, images, or other content assets, and when will they be ready?
+
+Sample 9: initial attempt used fallback (Gemini API server error (503).); waiting 3s to retry once...
+--- Sample 9 (source: fallback) ---
+fallback_reason: Gemini API server error (503).
+valid_request: true
+Confirmed (0): none
+Unclear (3): content="Mentioned "content" — details need confirmation"; responsibility="Mentioned "we will send" — details need confirmation"; deadline="Mentioned "launch next week" — details need confirmation"
+Rejected quotes (Needs manual check): 0
+Missing checklist (5): pages, features, budget, hosting, definition_of_done
+Tensions: 1
+Questions (7): [High:deliverable] What exactly do you want built? | [High:pages] Which exact pages, screens, or deliverables are needed, and how many total? | [High:features] Which exact features are required for v1, and which ones should be excluded? | [High:deadline] If your content arrives later, should we move the launch date or launch with placeholder content first? | [High:budget] What is your target budget range for this project? | [High:definition_of_done] What specific test or outcome must be working for you to consider the project finished? | [Medium:content] Who will supply the final text, images, or other content assets, and when will they be ready?
+
+Sample 10: initial attempt used fallback (Gemini API server error (504).); waiting 3s to retry once...
+--- Sample 10 (source: fallback) ---
+fallback_reason: Gemini API server error (504).
+valid_request: false
+Confirmed (0): none
+Unclear (0): none
+Rejected quotes (Needs manual check): 0
+Missing checklist (8): pages, features, content, responsibilities, deadline, budget, hosting, definition_of_done
+Tensions: 0
+Questions (0): 
+

@@ -545,9 +545,12 @@ export default function HomePage() {
               <Info className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
               <div>
                 <p className="font-medium">
-                  Rule-based fallback active (no items auto-confirmed).
+                  AI is temporarily busy; showing rule-based review (no items
+                  auto-confirmed).
                 </p>
-                {fallbackReason && <p className="mt-0.5">{fallbackReason}</p>}
+                {fallbackReason && (
+                  <p className="mt-0.5">Reason: {fallbackReason}</p>
+                )}
               </div>
             </div>
           )}

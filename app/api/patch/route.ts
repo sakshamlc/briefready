@@ -18,6 +18,7 @@ import {
 } from "@/lib/schema";
 
 export const runtime = "nodejs";
+export const maxDuration = 30;
 
 export async function POST(request: Request) {
   let body: unknown;
@@ -51,14 +52,14 @@ export async function POST(request: Request) {
   }
 
   try {
-    const rawJson = await generateStructuredJson({
+    const rawParsed = await generateStructuredJson({
       systemInstruction: PATCH_SYSTEM_INSTRUCTION,
       userPrompt: buildPatchUserPrompt(replyText, currentBrief),
       responseSchema: PATCH_RESPONSE_SCHEMA,
       timeoutMs: GEMINI_TIMEOUT_MS,
+      validate: (rawJson) => RawPatchResponseSchema.parse(rawJson),
     });
 
-    const rawParsed = RawPatchResponseSchema.parse(rawJson);
     const verified = processPatchProposals({
       replyText,
       currentBrief,

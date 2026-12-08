@@ -18,7 +18,12 @@ vi.mock("@google/genai", async (importOriginal) => {
 });
 
 import { POST } from "@/app/api/analyse/route";
-import { analyseWithGeminiOrFallback, GEMINI_TIMEOUT_MS } from "@/lib/gemini";
+import {
+  analyseWithGeminiOrFallback,
+  GEMINI_RETRY_BACKOFF_MS,
+  GEMINI_TIMEOUT_MS,
+  SCHEMA_RETRY_REMINDER,
+} from "@/lib/gemini";
 
 function makeJsonRequest(body: unknown): Request {
   return new Request("http://localhost:3000/api/analyse", {
@@ -284,5 +289,136 @@ describe("POST /api/analyse", () => {
     expect(payload.source).toBe("fallback");
     expect(payload.fallback_reason).toMatch(/schema/i);
     assertNoConfirmed(payload.result);
+  });
+
+  it("retries once on 503 and succeeds on the second attempt", async () => {
+    vi.useFakeTimers();
+
+    mockGenerateContent
+      .mockRejectedValueOnce(
+        Object.assign(new Error("503 Service Unavailable"), { status: 503 })
+      )
+      .mockResolvedValueOnce({
+        text: JSON.stringify({
+          is_valid_request: true,
+          items: [
+            {
+              id: "i1",
+              category: "deliverable",
+              summary: "Bakery website",
+              status: "Confirmed",
+              quote: "website for our bakery",
+              quote_verified: true,
+              reason: "Stated clearly.",
+            },
+          ],
+          decision_checklist: {
+            pages: "Missing",
+            features: "Missing",
+            content: "Missing",
+            responsibilities: "Missing",
+            deadline: "Missing",
+            budget: "Missing",
+            hosting: "Missing",
+            definition_of_done: "Missing",
+          },
+          vague_terms: [],
+          tensions: [],
+          client_questions: [],
+        }),
+      });
+
+    const pending = analyseWithGeminiOrFallback(
+      "Hi, we need a website for our bakery.",
+      GEMINI_TIMEOUT_MS,
+      GEMINI_RETRY_BACKOFF_MS
+    );
+
+    await vi.advanceTimersByTimeAsync(GEMINI_RETRY_BACKOFF_MS);
+    const payload = await pending;
+
+    expect(mockGenerateContent).toHaveBeenCalledTimes(2);
+    expect(payload.source).toBe("ai");
+    expect(payload.result.items[0]?.status).toBe("Confirmed");
+  });
+
+  it("retries once on 504 and falls back cleanly if 504 repeats", async () => {
+    vi.useFakeTimers();
+
+    mockGenerateContent
+      .mockRejectedValueOnce(
+        Object.assign(new Error("504 Gateway Timeout"), { status: 504 })
+      )
+      .mockRejectedValueOnce(
+        Object.assign(new Error("504 Gateway Timeout"), { status: 504 })
+      );
+
+    const pending = analyseWithGeminiOrFallback(
+      "Need a landing page with a signup form hosted on Vercel.",
+      GEMINI_TIMEOUT_MS,
+      GEMINI_RETRY_BACKOFF_MS
+    );
+
+    await vi.advanceTimersByTimeAsync(GEMINI_RETRY_BACKOFF_MS);
+    const payload = await pending;
+
+    expect(mockGenerateContent).toHaveBeenCalledTimes(2);
+    expect(payload.source).toBe("fallback");
+    expect(payload.fallback_reason).toMatch(/504/i);
+    assertNoConfirmed(payload.result);
+  });
+
+  it("retries once on schema mismatch with a strict JSON reminder and succeeds", async () => {
+    vi.useFakeTimers();
+
+    mockGenerateContent
+      .mockResolvedValueOnce({
+        text: JSON.stringify({ is_valid_request: true, items: "wrong-type" }),
+      })
+      .mockResolvedValueOnce({
+        text: JSON.stringify({
+          is_valid_request: true,
+          items: [
+            {
+              id: "i1",
+              category: "deliverable",
+              summary: "Gym app",
+              status: "Confirmed",
+              quote: "app for my gym",
+              quote_verified: true,
+              reason: "Stated clearly.",
+            },
+          ],
+          decision_checklist: {
+            pages: "Missing",
+            features: "Missing",
+            content: "Missing",
+            responsibilities: "Missing",
+            deadline: "Missing",
+            budget: "Missing",
+            hosting: "Missing",
+            definition_of_done: "Missing",
+          },
+          vague_terms: [],
+          tensions: [],
+          client_questions: [],
+        }),
+      });
+
+    const pending = analyseWithGeminiOrFallback(
+      "Can you make an app for my gym?",
+      GEMINI_TIMEOUT_MS,
+      GEMINI_RETRY_BACKOFF_MS
+    );
+
+    await vi.advanceTimersByTimeAsync(GEMINI_RETRY_BACKOFF_MS);
+    const payload = await pending;
+
+    expect(mockGenerateContent).toHaveBeenCalledTimes(2);
+    expect(mockGenerateContent.mock.calls[1]![0].contents).toContain(
+      SCHEMA_RETRY_REMINDER.trim()
+    );
+    expect(payload.source).toBe("ai");
+    expect(payload.result.items[0]?.summary).toBe("Gym app");
   });
 });
